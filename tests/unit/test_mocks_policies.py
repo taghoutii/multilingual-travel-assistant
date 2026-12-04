@@ -5,9 +5,9 @@ from __future__ import annotations
 import json
 from collections import Counter
 
-from travel_agent.config import PROJECT_ROOT
-from travel_agent.destinations import load_catalog
-from travel_agent.taxonomy import load_taxonomy
+from travel_agent.core.config import PROJECT_ROOT
+from travel_agent.core.destinations import load_catalog
+from travel_agent.core.taxonomy import load_taxonomy
 
 DATA = PROJECT_ROOT / "data"
 

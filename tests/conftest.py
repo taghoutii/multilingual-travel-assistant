@@ -23,3 +23,15 @@ def _guarded_connect(self: socket.socket, address: Any) -> None:
 def _no_network(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setattr(socket.socket, "connect", _guarded_connect)
     yield
+
+
+@pytest.fixture(autouse=True)
+def _fresh_pacers(
+    monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFactory
+) -> None:
+    """Each test gets new provider pacers seeded from an empty API log folder."""
+    from travel_agent.core import rate_limit
+
+    monkeypatch.setattr(rate_limit, "_PACERS", {})
+    empty = tmp_path_factory.mktemp("api_calls")
+    monkeypatch.setattr(rate_limit, "api_log_dir", lambda: empty)

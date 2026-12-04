@@ -1,0 +1,54 @@
+"""Resumable JSONL output: one line per item, written as it goes, skipped on resume.
+
+Used by the prediction runs (Phase 3/4) and the RAGAS run (Phase 6). A run that stops (daily API
+limit, crash, Ctrl-C) is resumed by running the same command: items whose id is already in the
+file are skipped. A last line cut by an interruption is removed before appending.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+
+def repair_tail(path: Path) -> int:
+    """Drop a trailing partial line (no newline or not valid JSON). Returns bytes removed."""
+    if not path.exists():
+        return 0
+    data = path.read_bytes()
+    keep = len(data)
+    if data and not data.endswith(b"\n"):
+        keep = data.rfind(b"\n") + 1
+    else:
+        last_start = data.rfind(b"\n", 0, max(0, keep - 1)) + 1
+        last = data[last_start:keep].strip()
+        if last:
+            try:
+                json.loads(last)
+            except ValueError:
+                keep = last_start
+    if keep < len(data):
+        with path.open("r+b") as f:
+            f.truncate(keep)
+    return len(data) - keep
+
+
+def completed_ids(path: Path, key: str = "id") -> set[str]:
+    """Ids already written to `path` (after repairing a partial last line)."""
+    if not path.exists():
+        return set()
+    repair_tail(path)
+    done: set[str] = set()
+    with path.open(encoding="utf-8") as f:
+        for line in f:
+            if line.strip():
+                done.add(str(json.loads(line)[key]))
+    return done
+
+
+def append_jsonl(path: Path, row: dict[str, Any]) -> None:
+    """Append one row and flush it to disk at once."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8", newline="\n") as f:
+        f.write(json.dumps(row, ensure_ascii=False) + "\n")

@@ -1,0 +1,34 @@
+# Training settings for the understanding contenders (scripts/train/train_lora.py, scripts/train/train_xlmr.py).
+# Base model and revision come from settings.yaml (understanding.base_model / revision).
+
+lora:
+  r: 16
+  alpha: 32
+  dropout: 0.05
+  target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
+  learning_rate: 2.0e-4
+  num_epochs: 3
+  max_length: 1536             # system prompt 1,222 tokens; longest train/val example 1,393
+  per_device_batch_size: 2    # 1,400-token sequences x 152k-vocab logits: fits a 15 GB T4
+  gradient_accumulation_steps: 8   # effective batch 16
+  warmup_ratio: 0.05
+  lr_scheduler: cosine
+  weight_decay: 0.0
+  eval_steps: 50
+  early_stopping_patience: 2   # evaluations without val-loss improvement
+  gradient_checkpointing: true
+  fp16: true                   # T4: no bf16; ignored on CPU
+  json_validity_subset: 64     # val examples generated without constraints at each evaluation
+
+xlmr:
+  model: FacebookAI/xlm-roberta-base
+  revision: e73636d4f797dec63c3081bb6ed5c7b0bb3f2089
+  num_epochs: 4
+  learning_rate: 2.0e-5
+  max_length: 128
+  per_device_batch_size: 32
+  warmup_ratio: 0.1
+  weight_decay: 0.01
+  early_stopping_patience: 2   # epochs without val-loss improvement
+  fp16: true
+  threshold_grid: {start: 0.05, stop: 0.95, step: 0.05}

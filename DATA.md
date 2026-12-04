@@ -67,11 +67,11 @@ released by Amazon under the **CC BY 4.0** license (`AmazonScience/massive`, ver
 
 - Official **test** split, locales fr-FR, en-US and ar-SA.
 - Scenarios: alarm, audio, calendar, cooking, email, iot, lists, music, news, play, social, takeaway (12 scenarios).
-- 5 utterances per scenario and locale, seeded sampling (`scripts/fetch_massive.py`).
+- 5 utterances per scenario and locale, seeded sampling (`scripts/data/fetch_massive.py`).
 - Used for nothing else (no training, no tuning). The ar-SA utterances are largely Saudi dialect,
   not Modern Standard Arabic.
 
-## Quality checks (`scripts/validate_data.py`)
+## Quality checks (`scripts/data/validate_data.py`)
 
 Schema, known subcategories, slots, catalog places (typos matched by fuzzy matching), currency
 words, every gold date span normalizes, exact and near duplicates, and leakage: any synthetic
@@ -82,6 +82,6 @@ is removed. Current status: all checks pass.
 
 - `data/policies/`: policy documents of the fictional agency (baggage, changes, hotel rules,
   insurance, payment, booking, general visa guidance pointing to official embassy websites).
-- `data/mocks/`: fictional airlines and hotels with illustrative prices (`scripts/build_mocks.py`).
+- `data/mocks/`: fictional airlines and hotels with illustrative prices (`scripts/data/build_mocks.py`).
 - `data/lookups/`: city and currency lookup tables derived from `configs/destinations.yaml` and
-  `configs/currencies.yaml` (`scripts/build_lookups.py`).
+  `configs/currencies.yaml` (`scripts/data/build_lookups.py`).

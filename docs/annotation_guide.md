@@ -9,7 +9,7 @@ that labels mean the same thing everywhere.
 |---|---|---|
 | `data/test/generated_validated.jsonl` | `generated_validated` | main test set; every label checked and corrected by hand |
 | `data/test/human.jsonl` (optional) | `human` | queries written by hand |
-| `data/test/massive_off_topic.jsonl` | `massive` | off-topic queries from MASSIVE, built by `scripts/fetch_massive.py`; never edited |
+| `data/test/massive_off_topic.jsonl` | `massive` | off-topic queries from MASSIVE, built by `scripts/data/fetch_massive.py`; never edited |
 
 Test files are not committed. Never edit `massive_off_topic.jsonl` by hand.
 
@@ -94,7 +94,7 @@ with no date); the assistant asks for the rest.
 ## How dates and currencies are normalized
 
 Gold labels keep the raw text; code turns them into values (reference date: the eval reference
-date in `configs/settings.yaml`). `scripts/validate_data.py` reports every gold date span that
+date in `configs/settings.yaml`). `scripts/data/validate_data.py` reports every gold date span that
 does not normalize, so it can be rephrased or checked.
 
 - A weekday, "this <weekday>" or "next <weekday>" is the first such day after the reference date.
@@ -119,7 +119,7 @@ For every line:
 Then run:
 
 ```bash
-uv run --group ml python scripts/validate_data.py
+uv run --group ml python scripts/data/validate_data.py
 ```
 
 and fix what it reports in the test files: schema errors, unknown subcategories, places not in the

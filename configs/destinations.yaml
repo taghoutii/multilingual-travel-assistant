@@ -1,5 +1,5 @@
 # Destination catalog: single source for places.
-# data/lookups/ is derived from this file (scripts/build_lookups.py); never edit lookups by hand.
+# data/lookups/ is derived from this file (scripts/data/build_lookups.py); never edit lookups by hand.
 #
 # city fields: names (fr/en/ar), iata (main airport), country (ISO 3166-1 alpha-2),
 #              currency (ISO 4217), lat/lon (city centre, decimal degrees)

@@ -20,6 +20,8 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "jinja2==3.1.6",
+    "jsonschema==4.26.0",
     "mypy==2.4.1",
     "pytest==9.2.0",
     "pytest-asyncio==1.5.0",
@@ -27,8 +29,13 @@ dev = [
     "types-pyyaml==6.0.12.20261122",
 ]
 ml = [
+    "accelerate==1.16.0",
+    "mlflow-skinny==3.18.0",
+    "peft==0.22.0",
     "sentence-transformers==6.3.0",
     "torch==2.15.0",
+    "transformers==5.24.1",
+    "xgrammar==0.2.9",
 ]
 
 [build-system]
@@ -59,5 +66,12 @@ asyncio_default_fixture_loop_scope = "function"
 addopts = "-ra"
 
 [[tool.mypy.overrides]]
-module = ["dateparser", "sentence_transformers", "numpy", "fasttext", "sklearn.*", "joblib"]
+module = ["dateparser", "sentence_transformers", "numpy", "fasttext", "sklearn.*", "joblib", "jsonschema"]
 ignore_missing_imports = true
+
+# ML libraries are only installed with the `ml` group (not in CI): treat them as untyped
+# everywhere so local and CI type checks agree.
+[[tool.mypy.overrides]]
+module = ["torch", "torch.*", "transformers", "transformers.*", "peft", "peft.*", "xgrammar", "xgrammar.*", "mlflow", "mlflow.*", "huggingface_hub", "huggingface_hub.*", "sentence_transformers.*"]
+ignore_missing_imports = true
+follow_imports = "skip"

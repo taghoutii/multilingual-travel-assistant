@@ -32,10 +32,10 @@ uv run pytest
 See [DATA.md](DATA.md). Useful commands:
 
 ```bash
-uv run python scripts/build_lookups.py                 # data/lookups/ from the configs
-uv run python scripts/build_mocks.py                   # fictional flights and hotels
-uv run python scripts/fetch_massive.py                 # off-topic test queries from MASSIVE
-uv run --group ml python scripts/validate_data.py      # all dataset checks
+uv run python scripts/data/build_lookups.py             # data/lookups/ from the configs
+uv run python scripts/data/build_mocks.py               # fictional flights and hotels
+uv run python scripts/data/fetch_massive.py             # off-topic test queries from MASSIVE
+uv run --group ml python scripts/data/validate_data.py  # all dataset checks
 ```
 
 Off-topic test queries come from [MASSIVE](https://github.com/alexa/massive) (FitzGerald et al.,
@@ -49,11 +49,30 @@ multilingual sentence embeddings). Declined requests get a reply listing what th
 help with, in the user's language (`configs/refusal_templates.yaml`).
 
 ```bash
-uv run --group ml python scripts/download_models.py --embeddings   # models/ (git-ignored)
-uv run --group ml python scripts/train_scope_gate.py               # models/scope_gate.joblib
-uv run --group ml python scripts/eval_language_scope.py            # reports/language_scope_val.md
-uv run --group ml python scripts/eval_language_scope.py --split test
+uv run --group ml python scripts/data/download_models.py --embeddings  # models/ (git-ignored)
+uv run --group ml python scripts/train/train_scope_gate.py              # models/scope_gate.joblib
+uv run --group ml python scripts/eval/eval_language_scope.py            # reports/language_scope_val.md
+uv run --group ml python scripts/eval/eval_language_scope.py --split test
 ```
+
+## Query understanding
+
+Stage 3 turns a message into 1 to 3 requests (subcategory + entities) as JSON. Four contenders are
+compared on the same prompt and schema: Qwen3-1.7B prompted zero-shot, Qwen3-1.7B + LoRA,
+gpt-oss-120b (Groq, reasoning effort `low`) and an XLM-R multi-label classifier (subcategories
+only). Training and local predictions run in the Kaggle notebooks (`notebooks/`, T4 GPU).
+
+```bash
+uv run --group ml python scripts/train/train_lora.py --help
+uv run --group ml python scripts/train/train_xlmr.py --help
+uv run --group ml python scripts/eval/predict_understanding.py --contender qwen_lora --data <file>
+uv run python scripts/eval/predict_understanding.py --contender gpt_oss --data <file>
+```
+
+Predictions are saved one line per query as they are produced (`outputs/predictions/`, with a
+`.meta.json` run file). Running the same command again resumes the run. API calls are paced to
+the provider's free-tier limits (`configs/settings.yaml`) and logged in `outputs/api_calls/`;
+when a daily limit is reached the run stops (exit code 3) and is resumed the next day.
 
 ## Limitations
 
