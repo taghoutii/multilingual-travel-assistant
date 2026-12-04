@@ -6,8 +6,9 @@ Decision rule, applied to fastText's top-10 predictions (`ar`, `arz`, `ary`, ...
 2. The top prediction is another language with probability >= `unsupported_min_prob` -> the
    message is in an unsupported language: reply in English with a one-line notice.
 3. Otherwise the most probable supported language. Short or noisy messages often put a wrong
-   language first with a low probability ("plats typiques djerba" -> Swedish 0.47, French 0.06),
-   so a supported language that is present at all is preferred.
+   language first with a low probability, so a supported language that is present at all is
+   preferred. The pick can still be wrong on very short text: "plats typiques djerba" (French)
+   -> Swedish 0.49, then English 0.057 and French 0.056, a near tie -> English.
 4. No prediction at all (fastText returns nothing for some short texts): the previous turn's
    language if known, else `ar` if the text contains Arabic letters, else `en`.
 
