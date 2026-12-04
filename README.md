@@ -76,7 +76,9 @@ when a daily limit is reached the run stops (exit code 3) and is resumed the nex
 
 ## Limitations
 
-- The test set is model-generated and checked by the author rather than written by real users.
+- The test set is model-generated rather than written by real users: test labels were generated
+  with Gemini, reviewed by automated checks and an assisted label review following the annotation
+  guide, with ambiguous cases decided by the author.
 - Questions outside the 15 supported subcategories are not handled (the assistant declines them).
   Travel requests just outside them (car rental, trains, buses, taxis, cruises) are often not
   recognized as off-topic by the scope gate.

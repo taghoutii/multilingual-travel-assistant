@@ -7,7 +7,7 @@ lora:
   dropout: 0.05
   target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
   learning_rate: 2.0e-4
-  num_epochs: 3
+  num_epochs: 2                # a 3rd epoch mainly risks memorizing the synthetic templates
   max_length: 1536             # system prompt 1,222 tokens; longest train/val example 1,393
   per_device_batch_size: 2    # 1,400-token sequences x 152k-vocab logits: fits a 15 GB T4
   gradient_accumulation_steps: 8   # effective batch 16

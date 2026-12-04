@@ -25,6 +25,7 @@ from travel_agent.core.config import PROJECT_ROOT, get_settings
 from travel_agent.core.embeddings import load_embedder
 from travel_agent.core.taxonomy import get_taxonomy
 from travel_agent.datasets.data_checks import (
+    TEST_SOURCES,
     Dataset,
     Issue,
     check_duplicates,
@@ -47,7 +48,10 @@ def load_all() -> tuple[list[Dataset], list[Dataset], list[Issue]]:
         ds, found = load_jsonl(path, "synthetic")
         synthetic.append(ds)
         issues += found
-    for path in sorted(TEST_DIR.glob("*.jsonl")):
+    # only the known test files: other files there (e.g. the label review log) are not data
+    for path in (TEST_DIR / name for name in sorted(TEST_SOURCES)):
+        if not path.exists():
+            continue
         ds, found = load_jsonl(path, "test")
         test.append(ds)
         issues += found

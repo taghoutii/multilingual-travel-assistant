@@ -19,7 +19,7 @@ from typing import Any
 
 from travel_agent.core.config import PROJECT_ROOT, get_settings
 from travel_agent.core.embeddings import load_embedder
-from travel_agent.datasets.data_checks import load_jsonl
+from travel_agent.datasets.data_checks import TEST_SOURCES, load_jsonl
 from travel_agent.eval.gate_metrics import Rate, grouped, percentile, rate
 from travel_agent.gate.language_id import LanguageIdentifier, LanguageResult, fasttext_predictor
 from travel_agent.gate.scope_gate import ScopeGate, model_path
@@ -55,7 +55,7 @@ def load_split(split: str) -> list[dict[str, Any]]:
         files = [DATA / "synthetic" / "val.jsonl", DATA / "synthetic" / "off_topic.jsonl"]
         kind = "synthetic"
     else:
-        files = sorted((DATA / "test").glob("*.jsonl"))
+        files = [DATA / "test" / name for name in sorted(TEST_SOURCES)]  # known test files only
         kind = "test"
     records: list[dict[str, Any]] = []
     for path in files:
@@ -139,8 +139,8 @@ def main() -> int:
             "both were used to choose the gate's threshold and hyper-parameters, so these are "
             "tuning numbers."
             if args.split == "val"
-            else "Test = every file in data/test/. Language accuracy excludes MASSIVE "
-            "(its labels follow the locale)."
+            else "Test = the test files in data/test/ (generated_validated, human, "
+            "massive_off_topic). Language accuracy excludes MASSIVE (its labels follow the locale)."
         ),
         "",
         f"Records: {len(records)} ({len(in_scope)} in scope, {len(off_topic)} off topic).",

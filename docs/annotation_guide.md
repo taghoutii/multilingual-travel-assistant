@@ -7,7 +7,7 @@ that labels mean the same thing everywhere.
 
 | File | Source value | Content |
 |---|---|---|
-| `data/test/generated_validated.jsonl` | `generated_validated` | main test set; every label checked and corrected by hand |
+| `data/test/generated_validated.jsonl` | `generated_validated` | main test set; generated with Gemini, labels reviewed by automated checks and an assisted label review following this guide, ambiguous cases decided by the author |
 | `data/test/human.jsonl` (optional) | `human` | queries written by hand |
 | `data/test/massive_off_topic.jsonl` | `massive` | off-topic queries from MASSIVE, built by `scripts/data/fetch_massive.py`; never edited |
 
@@ -72,7 +72,9 @@ with no date); the assistant asks for the rest.
    `20 ديسمبر`, "au Caire" → `Caire`, "to the United States" → `United States`.
 5. **Shared information is copied.** "A flight to Rome and a hotel there" → both requests get
    `"destination": "Rome"`. A hotel booked "for 2 nights" after a flight "on 3 March" gets
-   `"date_start": "3 March"` and `"date_end": "2 nights"`.
+   `"date_start": "3 March"` and `"date_end": "2 nights"`. A traveler count given for the flight is
+   copied to the hotel of the same trip: "a flight to Rome for 2 people and a hotel there" → both
+   requests get `"travelers": 2`.
 6. **Ranges sharing a month: full date at each end.** "du 20 au 25 décembre" → `20 décembre` and
    `25 décembre`; "March 3 to 7" → `March 3` and `March 7`.
 7. **Numbers become numbers.** "deux personnes" → `"travelers": 2`, "cinq cents dinars" →
