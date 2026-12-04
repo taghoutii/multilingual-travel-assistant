@@ -1,10 +1,13 @@
 """gpt-oss-120b parser through the OpenAI-compatible API (Groq), zero-shot with the shared prompt.
 
 Structured output modes (settings.understanding.api_structured_output):
+- json_object (default, used in the benchmark): JSON mode, no schema sent; the output is checked
+  after generation by `parse_output` (JSON + Pydantic), the same check as local Qwen. Strict mode
+  was dropped: Groq validated its output after generation and rejected with a 400 the answers that
+  omitted absent slots, as the shared prompt asks;
 - strict: Groq's `json_schema` with `strict: true` (constrained decoding on the provider side) and
   the strict form of the decoding schema (absent entities written as null, dropped when parsing);
-- best_effort: `json_schema` with `strict: false` and the decoding schema;
-- json_object: JSON mode only.
+- best_effort: `json_schema` with `strict: false` and the decoding schema.
 The output is always validated with Pydantic (`parse_output`). Output cap: settings
 max_output_tokens.understanding (includes reasoning tokens). A daily-limit stop
 (`DailyLimitReached`) is not caught here: the run stops and resumes later.
@@ -45,7 +48,7 @@ class ApiUnderstander(Understander):
     def __init__(
         self,
         client: LLMClient,
-        mode: str = "strict",
+        mode: str = "json_object",
         reasoning_effort: str | None = None,
         max_tokens: int | None = None,
     ) -> None:
@@ -55,6 +58,17 @@ class ApiUnderstander(Understander):
         self.max_tokens = max_tokens
         self.served_models: set[str] = set()  # model names returned by the API
         self._format = response_format(mode)
+
+    @property
+    def output_mode(self) -> str:
+        """Run identity: json_object, json_schema_strict or json_schema_best_effort."""
+        return "json_object" if self.mode == "json_object" else f"json_schema_{self.mode}"
+
+    @property
+    def schema(self) -> dict[str, Any] | None:
+        """The JSON Schema sent to the provider (None in JSON mode)."""
+        spec = self._format.get("json_schema")
+        return spec["schema"] if spec else None
 
     @classmethod
     def from_settings(

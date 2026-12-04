@@ -78,7 +78,7 @@ class UnderstandingSettings(_Frozen):
     adapter: str | None = None
     adapter_revision: str | None = None
     xlmr_model: str | None = None
-    api_structured_output: Literal["strict", "best_effort", "json_object"] = "strict"
+    api_structured_output: Literal["strict", "best_effort", "json_object"] = "json_object"
     api_reasoning_effort: Literal["low", "medium", "high"] | None = None
     retries: int = Field(ge=0)
     fallback_role: str | None = None

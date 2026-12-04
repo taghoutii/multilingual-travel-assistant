@@ -1,7 +1,8 @@
 """Per-run JSONL log of API calls, and daily usage read back from those logs.
 
 One line per call (after its retries): timestamp (UTC), run, provider, model, stage, input /
-output / reasoning tokens, latency, attempts, final status, finish_reason, whether the output
+output / reasoning tokens, latency (final attempt's request only), wait (pacing and retry
+backoff before it), attempts, final status, finish_reason, whether the output
 cap was hit, and the error. Cost is computed from these lines in Phase 4 (configs/costs.yaml).
 The logs of every run of the day are summed to seed the daily request and token counters, so a
 resumed run knows how much of the provider's daily quota is already used.
@@ -28,6 +29,7 @@ API_LOG_FIELDS = (
     "output_tokens",
     "reasoning_tokens",
     "latency_ms",
+    "wait_ms",
     "attempts",
     "status",
     "finish_reason",

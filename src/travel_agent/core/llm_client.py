@@ -5,8 +5,9 @@ exponential backoff, honoring Retry-After; other 4xx errors and connection error
 once. Before each attempt the provider's pacer (core/rate_limit.py) waits until the call fits in
 the requests/tokens per minute limits; a daily limit raises `DailyLimitReached` (never retried).
 Every call is logged (JSON logs) and, when a run log is given, written to the run's API call
-log (core/api_log.py). A call that stops on its output cap (finish_reason "length") is logged
-as a warning.
+log (core/api_log.py). Latency is the final attempt's request only (measured from the client);
+the time spent waiting for the pacer and retry backoff is logged apart (`wait_ms`). A call that
+stops on its output cap (finish_reason "length") is logged as a warning.
 """
 
 from __future__ import annotations
@@ -201,7 +202,8 @@ class LLMClient:
         start = time.perf_counter()
         attempt = 0
         while True:
-            reservation = await self.pacer.acquire(input_estimate) if self.pacer else None
+            reservation = await self.pacer.acquire(input_estimate, stage) if self.pacer else None
+            attempt_start = time.perf_counter()
             try:
                 raw = await self._client.chat.completions.with_raw_response.create(**kwargs)
                 completion = raw.parse()
@@ -226,6 +228,7 @@ class LLMClient:
                     self._log_call(
                         stage,
                         start,
+                        attempt_start,
                         attempt + 1,
                         status="daily_limit" if daily else "error",
                         error=f"{type(error).__name__}: {label}",
@@ -248,7 +251,7 @@ class LLMClient:
                 await self._sleep(delay)
                 attempt += 1
 
-        latency_ms = round((time.perf_counter() - start) * 1000, 1)
+        latency_ms = round((time.perf_counter() - attempt_start) * 1000, 1)
         u = completion.usage
         details = getattr(u, "completion_tokens_details", None) if u else None
         usage = TokenUsage(
@@ -258,7 +261,9 @@ class LLMClient:
             reasoning_tokens=getattr(details, "reasoning_tokens", None),
         )
         if self.pacer and reservation:
-            self.pacer.settle(reservation, usage.total_tokens, usage.completion_tokens)
+            self.pacer.settle(
+                reservation, usage.total_tokens, usage.completion_tokens, usage.prompt_tokens
+            )
         choice = completion.choices[0] if completion.choices else None
         content = choice.message.content if choice else None
         finish_reason = choice.finish_reason if choice else None
@@ -287,6 +292,7 @@ class LLMClient:
         self._log_call(
             stage,
             start,
+            attempt_start,
             attempt + 1,
             status="ok" if content else "empty",
             model=model,
@@ -326,6 +332,7 @@ class LLMClient:
         self,
         stage: str,
         start: float,
+        attempt_start: float,
         attempts: int,
         *,
         status: str,
@@ -337,6 +344,7 @@ class LLMClient:
     ) -> None:
         if self.call_log is None:
             return
+        now = time.perf_counter()
         self.call_log.write(
             provider=self.provider,
             model=model or self.model,
@@ -344,7 +352,8 @@ class LLMClient:
             input_tokens=usage.prompt_tokens if usage else None,
             output_tokens=usage.completion_tokens if usage else None,
             reasoning_tokens=usage.reasoning_tokens if usage else None,
-            latency_ms=round((time.perf_counter() - start) * 1000, 1),
+            latency_ms=round((now - attempt_start) * 1000, 1),
+            wait_ms=round((attempt_start - start) * 1000, 1),
             attempts=attempts,
             status=status,
             finish_reason=finish_reason,

@@ -1,12 +1,14 @@
 """Client-side pacing per provider (requests and tokens per minute and per day).
 
 The client waits until a call fits in the provider's limits instead of relying on 429 errors.
-Minute limits use a sliding 60-second window. A call reserves an estimate (input characters / 3
-plus the mean output seen so far) which is replaced by the real token count once the call
-returns. Daily counters are seeded from the API call logs of the day (all runs), so a resumed
-run knows what was already used. When a daily limit is reached (local counters, a provider header
-saying no daily requests remain, or a 429 that names a daily limit) `DailyLimitReached` is raised:
-the caller stops cleanly and resumes the next day.
+Minute limits use a sliding 60-second window. A call reserves an estimate which is replaced by
+the real token count once the call returns: input = mean real input tokens of the last calls of
+the same stage (input characters / 3 before the first one returns), plus output = mean real
+output tokens of the same stage (a default before the first). Daily counters are seeded from
+the API call logs of the day (all runs), so a resumed run knows what was already used. When a
+daily limit is reached (local counters, a provider header saying no daily requests remain, or a
+429 that names a daily limit) `DailyLimitReached` is raised: the caller stops cleanly and
+resumes the next day.
 """
 
 from __future__ import annotations
@@ -14,7 +16,7 @@ from __future__ import annotations
 import asyncio
 import re
 import time
-from collections import deque
+from collections import defaultdict, deque
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
@@ -29,6 +31,7 @@ logger = get_logger("rate_limit")
 WINDOW_S = 60.0
 CHARS_PER_TOKEN = 3  # rough and on the safe side for fr/en/ar text and JSON schemas
 DEFAULT_OUTPUT_ESTIMATE = 200
+RECENT_CALLS = 20  # calls per stage averaged for the estimates
 DAILY_LIMIT_PATTERN = re.compile(r"per[ _-]?day|\bRPD\b|\bTPD\b|daily", re.IGNORECASE)
 
 Sleep = Callable[[float], Awaitable[None]]
@@ -58,6 +61,7 @@ def estimate_tokens(*texts: str) -> int:
 class Reservation:
     at: float
     tokens: int
+    stage: str = "llm"
 
 
 class Pacer:
@@ -85,7 +89,10 @@ class Pacer:
         self.day_tokens = used.tokens
         self._exhausted_day: date | None = None
         self._exhausted_reason = ""
-        self._outputs: list[int] = []
+        self._inputs: defaultdict[str, deque[int]] = defaultdict(lambda: deque(maxlen=RECENT_CALLS))
+        self._outputs: defaultdict[str, deque[int]] = defaultdict(
+            lambda: deque(maxlen=RECENT_CALLS)
+        )
 
     # --- day bookkeeping ---------------------------------------------------------------
     def _today(self) -> date:
@@ -111,11 +118,14 @@ class Pacer:
         return self._daily_stop(reason)
 
     # --- estimates ----------------------------------------------------------------------
-    @property
-    def expected_output(self) -> int:
-        if not self._outputs:
-            return DEFAULT_OUTPUT_ESTIMATE
-        return round(sum(self._outputs) / len(self._outputs))
+    def expected_input(self, stage: str, fallback: int) -> int:
+        """Mean real input tokens of the stage's recent calls; `fallback` before the first."""
+        seen = self._inputs.get(stage)
+        return round(sum(seen) / len(seen)) if seen else fallback
+
+    def expected_output(self, stage: str) -> int:
+        seen = self._outputs.get(stage)
+        return round(sum(seen) / len(seen)) if seen else DEFAULT_OUTPUT_ESTIMATE
 
     # --- pacing -------------------------------------------------------------------------
     def _wait_s(self, tokens: int) -> float:
@@ -135,9 +145,12 @@ class Pacer:
                 wait = max(wait, r.at + WINDOW_S - now)
         return max(0.0, wait)
 
-    async def acquire(self, input_tokens: int) -> Reservation:
-        """Wait until one call of about `input_tokens` (+ expected output) fits; reserve it."""
-        tokens = input_tokens + self.expected_output
+    async def acquire(self, input_estimate: int, stage: str = "llm") -> Reservation:
+        """Wait until one call of the stage fits; reserve it.
+
+        `input_estimate` (characters / 3) is used only until a call of the stage has returned.
+        """
+        tokens = self.expected_input(stage, input_estimate) + self.expected_output(stage)
         async with self._lock:
             while True:
                 self._roll_day()
@@ -161,21 +174,27 @@ class Pacer:
                     },
                 )
                 await self._sleep(wait)
-            reservation = Reservation(self._clock(), tokens)
+            reservation = Reservation(self._clock(), tokens, stage)
             self._window.append(reservation)
             self.day_requests += 1
             self.day_tokens += tokens
             return reservation
 
     def settle(
-        self, reservation: Reservation, total_tokens: int | None, output_tokens: int | None
+        self,
+        reservation: Reservation,
+        total_tokens: int | None,
+        output_tokens: int | None,
+        input_tokens: int | None = None,
     ) -> None:
         """Replace the estimate by the real count (None = keep the estimate, e.g. on errors)."""
         if total_tokens is not None:
             self.day_tokens += total_tokens - reservation.tokens
             reservation.tokens = total_tokens
+        if input_tokens is not None:
+            self._inputs[reservation.stage].append(input_tokens)
         if output_tokens is not None:
-            self._outputs = [*self._outputs[-49:], output_tokens]
+            self._outputs[reservation.stage].append(output_tokens)
 
 
 _PACERS: dict[str, Pacer] = {}

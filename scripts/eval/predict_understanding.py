@@ -9,7 +9,8 @@ unless --no-constrained (debugging only). Only in-scope records are predicted.
 
 Output: outputs/predictions/<contender>_<data>.jsonl, one line per query written as it goes, and
 a .meta.json file with the run identity (contender, provider, exact model id, revision or API
-model name, decoding settings, prompt hash, package versions) and one entry per invocation.
+model name, decoding settings, output mode, decoding schema hash, prompt hash, package versions)
+and one entry per invocation.
 Resume: run the same command again; ids already written are skipped. The run refuses to resume
 if the identity changed (delete the file to restart). gpt_oss also writes every API call to
 outputs/api_calls/<contender>_<data>.jsonl; when the provider's daily limit is reached the run
@@ -43,6 +44,7 @@ from travel_agent.understanding.runner import (
     meta_path,
     run_predictions,
 )
+from travel_agent.understanding.schema import decoding_schema, schema_sha256
 
 CONTENDERS = ("qwen_prompted", "qwen_lora", "gpt_oss", "xlmr")
 OUT_DIR = PROJECT_ROOT / "outputs" / "predictions"
@@ -99,6 +101,10 @@ def build(args: argparse.Namespace, run: str) -> tuple[Understander, dict[str, A
             "adapter_revision": adapter_rev,
             "adapter_commit": hub_commit(adapter, adapter_rev),
             "constrained_decoding": understander.constrained,
+            "output_mode": "json_schema_constrained" if understander.constrained else "free_text",
+            "decoding_schema_sha256": schema_sha256(
+                decoding_schema() if understander.constrained else None
+            ),
             "max_output_tokens": understander.max_new_tokens,
             "device": str(understander.model.device),
         }
@@ -114,6 +120,8 @@ def build(args: argparse.Namespace, run: str) -> tuple[Understander, dict[str, A
             "model": model_cfg.model,
             "revision": None,  # API model: the served model name is recorded per invocation
             "structured_output": api.mode,
+            "output_mode": api.output_mode,
+            "decoding_schema_sha256": schema_sha256(api.schema),
             "reasoning_effort": api.reasoning_effort,
             "temperature": model_cfg.temperature,
             "max_output_tokens": api.max_tokens,
@@ -130,6 +138,8 @@ def build(args: argparse.Namespace, run: str) -> tuple[Understander, dict[str, A
         "model": model_dir,
         "revision": getattr(xlmr.model.config, "_commit_hash", None),
         "threshold": xlmr.threshold,
+        "output_mode": "classifier",
+        "decoding_schema_sha256": None,
         "device": str(xlmr.model.device),
     }
 

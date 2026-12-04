@@ -106,3 +106,46 @@ def test_response_format_modes() -> None:
     assert response_format("json_object") == {"type": "json_object"}
     best = response_format("best_effort")["json_schema"]
     assert best["strict"] is False and best["schema"] == decoding_schema()
+
+
+async def test_json_mode_sends_no_schema_and_validates_after() -> None:
+    seen: list[dict[str, Any]] = []
+    answers = iter(
+        [
+            '{"requests":[{"subcategory":"weather","entities":{"destination":"Rome"}}]}',
+            '{"requests":[{"subcategory":"not_a_subcategory","entities":{}}]}',
+        ]
+    )
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        seen.append(json.loads(request.content))
+        return httpx2.Response(200, json=completion(next(answers)))
+
+    api = make(handler, mode="json_object")
+    assert (api.output_mode, api.schema) == ("json_object", None)
+    ok = await api.predict("météo à Rome")
+    bad = await api.predict("x")
+    assert seen[0]["response_format"] == {"type": "json_object"}
+    assert ok.valid_json is True and ok.parsed is not None
+    assert bad.valid_json is False and bad.parsed is None and bad.error
+
+
+def test_output_mode_and_sent_schema() -> None:
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        raise AssertionError("no call expected")
+
+    strict = make(handler, mode="strict")
+    assert strict.output_mode == "json_schema_strict"
+    assert strict.schema == decoding_schema(strict=True)
+
+
+async def test_slot_outside_the_subcategory_makes_the_output_invalid() -> None:
+    answer = '{"requests":[{"subcategory":"weather","entities":{"destination":"Rome","amount":2}}]}'
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(200, json=completion(answer))
+
+    prediction = await make(handler, mode="json_object").predict("météo à Rome")
+    assert prediction.valid_json is False and prediction.parsed is None
+    assert prediction.raw == answer  # never stripped: the raw answer is kept as is
+    assert prediction.error is not None and "weather has no slot amount" in prediction.error

@@ -27,7 +27,7 @@ Message = dict[str, str]
 
 
 class InvalidOutputError(ValueError):
-    """The model output is not a valid ParsedQuery (bad JSON or schema violation)."""
+    """Invalid model output: bad JSON, schema violation or a slot outside its subcategory."""
 
 
 def compact_json(obj: Any) -> str:
@@ -102,16 +102,38 @@ def _drop_nulls(obj: Any) -> Any:
     return obj
 
 
-def parse_output(raw: str) -> ParsedQuery:
-    """Parse a model answer. Null entities are dropped (strict API schemas write them)."""
+def parse_output(raw: str, taxonomy: Taxonomy | None = None) -> ParsedQuery:
+    """Parse and check a model answer; the same check for every generative contender.
+
+    Valid = JSON, a valid `ParsedQuery`, and each request uses only its subcategory's slots
+    (taxonomy.yaml). A slot outside them makes the whole output invalid: it is never stripped.
+    Null entities are dropped first (strict API schemas write absent slots as null).
+    """
     text = raw.strip()
     try:
         data = json.loads(text)
     except json.JSONDecodeError as error:
         raise InvalidOutputError(f"not valid JSON: {error.msg} at position {error.pos}") from error
     try:
-        return ParsedQuery.model_validate(_drop_nulls(data))
+        parsed = ParsedQuery.model_validate(_drop_nulls(data))
     except ValidationError as error:
         first = error.errors()[0]
         location = ".".join(str(part) for part in first["loc"])
         raise InvalidOutputError(f"schema error at {location or 'root'}: {first['msg']}") from error
+    check_slots(parsed, taxonomy)
+    return parsed
+
+
+def check_slots(parsed: ParsedQuery, taxonomy: Taxonomy | None = None) -> None:
+    """Raise InvalidOutputError if a request has an entity that is not a slot of its subcategory."""
+    taxonomy = taxonomy or get_taxonomy()
+    for i, request in enumerate(parsed.requests):
+        name = request.subcategory.value
+        extra = set(request.entities.model_dump(exclude_none=True)) - set(
+            taxonomy.subcategories[name].slots
+        )
+        if extra:
+            fields = [f for f in Entities.model_fields if f in extra]  # schema order
+            raise InvalidOutputError(
+                f"slot error at requests.{i}.entities: {name} has no slot {', '.join(fields)}"
+            )

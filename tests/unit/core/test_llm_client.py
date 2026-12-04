@@ -279,6 +279,12 @@ def test_from_settings_missing_key(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_from_settings_unpinned_model(monkeypatch: pytest.MonkeyPatch) -> None:
+    from travel_agent.core import llm_client
+
+    settings = llm_client.get_settings()
+    judge = settings.models["ragas_judge"].model_copy(update={"model": None})
+    unpinned = settings.model_copy(update={"models": {**settings.models, "ragas_judge": judge}})
+    monkeypatch.setattr(llm_client, "get_settings", lambda: unpinned)
     secrets = _secrets(monkeypatch, GEMINI_API_KEY="g")
     with pytest.raises(LLMConfigError, match="not set in settings"):
         LLMClient.from_settings("ragas_judge", secrets=secrets)
@@ -315,6 +321,21 @@ async def test_call_log_line_per_call(tmp_path: Path) -> None:
     assert ok["latency_ms"] >= 0
     assert (failed["status"], failed["attempts"]) == ("error", 1)
     assert failed["error"] == "BadRequestError: not retryable"
+
+
+async def test_latency_excludes_waiting(tmp_path: Path) -> None:
+    import asyncio
+
+    async def slow_sleep(_: float) -> None:
+        await asyncio.sleep(0.3)
+
+    log = ApiCallLog.for_run("run", tmp_path)
+    recorder = Recorder([_server_error(503), _ok()])
+    client = _client(recorder, call_log=log, sleep=slow_sleep)
+    result = await client.chat([{"role": "user", "content": "x"}])
+    line = json.loads(log.path.read_text("utf-8"))
+    assert line["wait_ms"] >= 250  # Windows timers can wake a few ms early
+    assert result.latency_ms < 250 and line["latency_ms"] < 250
 
 
 async def test_output_cap_hit_is_logged(tmp_path: Path) -> None:

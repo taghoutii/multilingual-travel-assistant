@@ -6,10 +6,13 @@
   stated in the prompt. Keys are ordered as in the prompt schema (subcategory, then entities).
 - `decoding_schema(strict=True)`: the same constraint in the form Groq's strict mode accepts
   (every property required, so absent entities are written as null and dropped when parsing).
+- `schema_sha256()`: hash of the schema enforced at generation, recorded in a run's identity.
 """
 
 from __future__ import annotations
 
+import hashlib
+import json
 import types
 from typing import Any, Union, get_args, get_origin
 
@@ -87,7 +90,8 @@ def decoding_schema(taxonomy: Taxonomy | None = None, *, strict: bool = False) -
             "properties": {f: _entity_property(types_by_field[f], strict) for f in slots},
             "additionalProperties": False,
         }
-        if strict:
+        if strict and slots:
+            # Groq rejects `required` next to an empty `properties` (read as missing)
             entities["required"] = slots
         alternatives.append(
             {
@@ -101,3 +105,11 @@ def decoding_schema(taxonomy: Taxonomy | None = None, *, strict: bool = False) -
             }
         )
     return _wrap({"anyOf": alternatives}, get_settings().max_sub_requests)
+
+
+def schema_sha256(schema: dict[str, Any] | None) -> str | None:
+    """SHA-256 of a schema as sent (key order kept: it fixes the output order). None = no schema."""
+    if schema is None:
+        return None
+    text = json.dumps(schema, ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(text.encode()).hexdigest()

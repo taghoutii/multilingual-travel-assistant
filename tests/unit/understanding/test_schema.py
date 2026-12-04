@@ -74,7 +74,9 @@ def test_strict_schema_requires_every_slot_as_nullable() -> None:
     strict = decoding_schema(strict=True)
     for alt in strict["properties"]["requests"]["items"]["anyOf"]:
         entities = alt["properties"]["entities"]
-        assert entities["required"] == list(entities["properties"])
+        assert entities.get("required", []) == list(entities["properties"])
+        if not entities["properties"]:  # Groq: no `required` next to empty properties
+            assert "required" not in entities
         assert all("null" in p["type"] for p in entities["properties"].values())
     raw = (
         '{"requests":[{"subcategory":"weather",'
@@ -88,3 +90,11 @@ def test_gold_targets_validate_against_the_decoding_schema() -> None:
 
     label = {"requests": [full_request("hotel_search"), full_request("weather")]}
     jsonschema.validate(json.loads(target_json(label)), decoding_schema())
+
+
+def test_schema_hash_changes_with_the_schema() -> None:
+    from travel_agent.understanding.schema import schema_sha256
+
+    assert schema_sha256(None) is None
+    plain, strict = schema_sha256(decoding_schema()), schema_sha256(decoding_schema(strict=True))
+    assert plain == schema_sha256(decoding_schema()) and plain != strict

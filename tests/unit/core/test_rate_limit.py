@@ -123,3 +123,15 @@ def test_daily_limit_messages(message: str, daily: bool) -> None:
 
 def test_estimate_tokens() -> None:
     assert estimate_tokens("a" * 300, "b" * 30) == 111
+
+
+async def test_input_estimate_uses_real_inputs_of_the_same_stage() -> None:
+    ft = FakeTime()
+    p = pacer(ft)
+    first = await p.acquire(3600, "understanding")  # no call returned yet: characters / 3
+    assert first.tokens == 3600 + 200
+    p.settle(first, 2400, 70, 2330)
+    second = await p.acquire(3600, "understanding")
+    assert second.tokens == 2330 + 70  # real input and output of the stage
+    other = await p.acquire(500, "generation")
+    assert other.tokens == 500 + 200  # another stage keeps its own estimates

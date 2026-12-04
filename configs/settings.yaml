@@ -31,11 +31,11 @@ providers:
   gemini:
     base_url: https://generativelanguage.googleapis.com/v1beta/openai/
     api_key_env: GEMINI_API_KEY
-    limits:                       # free tier, Flash-Lite: read from AI Studio once the key exists
-      requests_per_minute: null
-      tokens_per_minute: null
-      requests_per_day: null
-      tokens_per_day: null
+    limits:                       # free tier, gemini-3.5-flash-lite (AI Studio, 2026-12-04)
+      requests_per_minute: 15
+      tokens_per_minute: 250000
+      requests_per_day: 500
+      tokens_per_day: null        # no daily token limit on the free tier
       day_timezone: America/Los_Angeles   # RPD quotas reset at midnight Pacific time
 
 # Max output tokens per call type (for gpt-oss this includes reasoning tokens). A call that hits
@@ -63,7 +63,7 @@ models:
     temperature: 0.0
   ragas_judge:
     provider: gemini
-    model: null   # Gemini Flash-Lite; exact id checked with a models-list call once the key exists
+    model: gemini-3.5-flash-lite   # newest stable Flash-Lite in the models list (2026-12-04)
     family: gemini
     temperature: 0.0
 
@@ -76,7 +76,7 @@ understanding:
   adapter: null                 # private Hugging Face repo of the LoRA adapter, set after training
   adapter_revision: null
   xlmr_model: null              # Hugging Face repo or local dir of the fine-tuned XLM-R (benchmark only)
-  api_structured_output: strict # gpt-oss on Groq: strict | best_effort | json_object
+  api_structured_output: json_object  # gpt-oss on Groq: json_object (no schema sent) | strict | best_effort
   api_reasoning_effort: low     # gpt-oss reasoning effort: low | medium | high (benchmark: low)
   retries: 1                    # production: retry once with the validation error appended
   fallback_role: understanding_api   # production: model role used after a failed retry

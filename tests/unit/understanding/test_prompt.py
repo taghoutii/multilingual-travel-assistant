@@ -99,3 +99,37 @@ def test_parse_output_drops_nulls() -> None:
 def test_parse_output_errors(raw: str, message: str) -> None:
     with pytest.raises(InvalidOutputError, match=message):
         parse_output(raw)
+
+
+@pytest.mark.parametrize(
+    ("entities_by_request", "message"),
+    [
+        (
+            [("weather", {"destination": "Rome", "origin": "Paris"})],
+            r"requests\.0.*weather.*origin",
+        ),
+        ([("flight_baggage", {"destination": "Rome"})], r"flight_baggage has no slot destination"),
+        (
+            [("food", {"destination": "Rome"}), ("currency_exchange", {"travelers": 2})],
+            r"requests\.1.*currency_exchange.*travelers",
+        ),
+        ([("hotel_search", {"origin": "Tunis", "amount": 3})], "has no slot origin, amount"),
+    ],
+)
+def test_parse_output_rejects_slots_outside_the_subcategory(
+    entities_by_request: list[tuple[str, dict[str, object]]], message: str
+) -> None:
+    raw = json.dumps(
+        {"requests": [{"subcategory": s, "entities": e} for s, e in entities_by_request]}
+    )
+    with pytest.raises(InvalidOutputError, match=message):
+        parse_output(raw)
+
+
+def test_parse_output_accepts_own_slots_and_null_extras() -> None:
+    parsed = parse_output(
+        '{"requests":[{"subcategory":"visa_documents","entities":{"destination":"Japon"}},'
+        '{"subcategory":"food","entities":{"destination":"Rome","origin":null}}]}'
+    )  # an absent (null) slot is not a violation
+    assert [r.entities.destination for r in parsed.requests] == ["Japon", "Rome"]
+    assert parsed.requests[1].entities.origin is None
