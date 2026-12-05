@@ -82,4 +82,9 @@ when a daily limit is reached the run stops (exit code 3) and is resumed the nex
 - Questions outside the 15 supported subcategories are not handled (the assistant declines them).
   Travel requests just outside them (car rental, trains, buses, taxis, cruises) are often not
   recognized as off-topic by the scope gate.
+- On the test set (`reports/language_scope_test.md`), the scope gate accepts only 84.7% of English
+  in-scope messages (61/72), against 97.4% for Arabic and 98.6% for French: casual or mixed-language
+  payment and contact-a-person messages score just below the threshold. It rejects 81.7% of Arabic
+  off-topic messages (49/60), against 96.7% for English and 90.0% for French: food-ordering and
+  calendar requests get through. The threshold is tuned on validation only.
 - Destinations are limited to a fixed catalog of 32 cities.

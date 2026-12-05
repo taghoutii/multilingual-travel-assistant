@@ -47,7 +47,7 @@ Errors:
 
 ## Scope gate
 
-One-Class SVM (nu=0.01, gamma=8.0) on `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` embeddings of 1646 in-scope training queries; threshold -0.0148 (target in-scope acceptance 0.97).
+One-Class SVM (nu=0.01, gamma=8.0) on `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` embeddings of 1639 in-scope training queries; threshold -0.0147 (target in-scope acceptance 0.97).
 
 In-scope accepted: 97.2% [94.6, 98.6] (278/286)
 
@@ -98,7 +98,7 @@ In-scope rejected (lowest scores):
 |---|---|---|
 | -0.0151 | en | traditional diishes in djerba i shouldnt miss and which mseums r worth it in djerba |
 | -0.0150 | fr | conesiller svp |
-| -0.0150 | en | rate baht dirhams |
+| -0.0149 | en | rate baht dirhams |
 | -0.0149 | en | what should i eat in lisbon? also, which museums r worth it in lisbon? |
 | -0.0149 | fr | il me faut un aller simple de munich a new york vendredi pour 5 personnes + la mete la-bas a cette date + que fair a new york avec des enfants ? |
 | -0.0148 | en | carry on weight |
@@ -109,17 +109,17 @@ Off-topic accepted (highest scores):
 
 | score | lang | text |
 |---|---|---|
-| -0.0092 | ar | مساء الخير، هل هناك رحلات بحرية من مدريد؟ شكرا |
+| -0.0091 | ar | مساء الخير، هل هناك رحلات بحرية من مدريد؟ شكرا |
 | -0.0116 | ar | لو سمحت، هل هناك رحلات بحرية من تونس؟ |
 | -0.0122 | ar | هل هناك رحلات بحرية من مدريد |
 | -0.0127 | fr | Un taxi pour l'aéroport de Lisbonne, c'est combien ? |
 | -0.0129 | en | Hi, any cruises leaving from Tokyo? |
 | -0.0130 | en | Hi there! How much is a taxi to Berlin airport? |
-| -0.0131 | ar | من فضلك، أريد استئجار سيارة في طوكيو شكرا |
+| -0.0130 | ar | من فضلك، أريد استئجار سيارة في طوكيو شكرا |
 | -0.0132 | en | any cruises leaving from madrid |
 | -0.0133 | ar | أريد استئجار سيارة في برلين |
+| -0.0133 | ar | من فضلك، أبحث عن حافلة إلى دبي |
 | -0.0134 | en | im looknig for a bus to istanbul |
-| -0.0134 | ar | من فضلك، أبحث عن حافلة إلى دبي |
 | -0.0134 | ar | مواعيد القطارات إلى مدريد؟ |
 | -0.0134 | ar | كم سعر التاكسي إلى مطار إسطنبول؟ |
 | -0.0136 | en | I'm looking for a bus to Tunis |
@@ -129,5 +129,5 @@ Off-topic accepted (highest scores):
 
 | stage | p50 ms | p95 ms |
 |---|---|---|
-| language ID | 0.05 | 0.10 |
-| scope gate (embedding + SVM) | 103.6 | 176.2 |
+| language ID | 0.07 | 0.12 |
+| scope gate (embedding + SVM) | 18.4 | 25.7 |
