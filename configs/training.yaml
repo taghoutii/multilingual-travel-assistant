@@ -23,12 +23,12 @@ lora:
 xlmr:
   model: FacebookAI/xlm-roberta-base
   revision: e73636d4f797dec63c3081bb6ed5c7b0bb3f2089
-  num_epochs: 4
-  learning_rate: 2.0e-5
+  num_epochs: 10               # upper bound; early stopping on val micro F1 ends the run
+  learning_rate: 5.0e-5        # 2e-5 for 208 steps stayed at the label prior (val micro F1 0.27)
   max_length: 128
   per_device_batch_size: 32
   warmup_ratio: 0.1
   weight_decay: 0.01
-  early_stopping_patience: 2   # epochs without val-loss improvement
+  early_stopping_patience: 3   # epochs without val micro F1 improvement (threshold tuned each eval)
   fp16: true
   threshold_grid: {start: 0.05, stop: 0.95, step: 0.05}

@@ -5,10 +5,12 @@
         --hub-repo <user>/<private-repo>
 
 Same train/val files as the LoRA run, subcategory labels only: one sigmoid output per
-subcategory (taxonomy order), BCE loss. Early stopping on val loss. The decision threshold is
-then tuned on val (best micro F1 over label sets; an empty set falls back to the most probable
-label; at most max_sub_requests labels). The model and xlmr_meta.json (labels, threshold) are
-saved, logged to MLflow, and pushed to a private Hugging Face repo unless --no-push.
+subcategory (taxonomy order), BCE loss. At each evaluation the decision threshold is tuned on
+val (best micro F1 over label sets; an empty set falls back to the most probable label; at most
+max_sub_requests labels); early stopping and the best checkpoint use that val micro F1, not the
+val loss (BCE can stay near the label-prior level while the label ranking improves). The model
+and xlmr_meta.json (labels, threshold) are saved, logged to MLflow, and pushed to a private
+Hugging Face repo unless --no-push.
 """
 
 from __future__ import annotations
@@ -110,6 +112,19 @@ def main() -> int:
         label2id={name: i for i, name in enumerate(labels)},
         cache_dir=str(HF_CACHE),
     )
+    grid = cfg.threshold_grid.values()
+
+    def compute_metrics(pred: Any) -> dict[str, float]:
+        logits = pred.predictions[0] if isinstance(pred.predictions, tuple) else pred.predictions
+        probs = 1 / (1 + np.exp(-np.asarray(logits, dtype=np.float64)))
+        gold = [set(np.flatnonzero(row > 0.5).tolist()) for row in np.asarray(pred.label_ids)]
+        choice = tune_threshold(probs, gold, grid, settings.max_sub_requests)
+        return {
+            "micro_f1": choice.micro_f1,
+            "exact_set_match": choice.exact_match,
+            "threshold": choice.threshold,
+        }
+
     cuda = torch.cuda.is_available()
     steps_mode = args.max_steps > 0
     training_args = TrainingArguments(
@@ -127,8 +142,8 @@ def main() -> int:
         save_steps=args.max_steps if steps_mode else 500,
         save_total_limit=2,
         load_best_model_at_end=True,
-        metric_for_best_model="eval_loss",
-        greater_is_better=False,
+        metric_for_best_model="eval_micro_f1",
+        greater_is_better=True,
         logging_steps=10 if not steps_mode else 1,
         fp16=cfg.fp16 and cuda,
         seed=settings.seed,
@@ -142,6 +157,7 @@ def main() -> int:
         train_dataset=encode(train_rows),
         eval_dataset=encode(val_rows),
         data_collator=collate,
+        compute_metrics=compute_metrics,
         callbacks=[
             EarlyStoppingCallback(early_stopping_patience=cfg.early_stopping_patience),
             trainer_callback(),
