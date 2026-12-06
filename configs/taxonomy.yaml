@@ -1,5 +1,6 @@
 # Taxonomy: 5 categories x 3 subcategories (fixed; do not add subcategories).
 # The understanding model predicts the subcategory only; the category is derived from this file.
+# `description` is shown to the understanding model (prompts/understanding.md).
 # Slot names must be fields of schemas.Entities. Defaults are applied downstream, not in the schema.
 
 categories: [flights, accommodation, destination, practical, agency]
@@ -8,65 +9,80 @@ handlers: [flights, hotels, weather, currency, policy, llm_knowledge, template]
 
 subcategories:
   flight_search:
+    description: "find flights between two cities on given dates"
     category: flights
     handler: flights
     required_slots: [origin, destination, date_start]
     optional_slots: [date_end, travelers]
     defaults: {travelers: 1}
   flight_baggage:
+    description: "baggage rules: allowance, weight, cabin bags, liquids, extra or special items"
     category: flights
     handler: policy
   flight_change_cancel:
+    description: "changing, cancelling or refunding a flight, fees, delays, name corrections on a ticket"
     category: flights
     handler: policy
 
   hotel_search:
+    description: "find a hotel in a city for given dates, optionally with a budget"
     category: accommodation
     handler: hotels
     required_slots: [destination, date_start, date_end]
     optional_slots: [travelers, budget_amount, budget_currency]
     defaults: {travelers: 1}
   hotel_services:
+    description: "hotel amenities and services: breakfast, wifi, parking, pool, shuttle, pets, check-in times"
     category: accommodation
     handler: policy
   hotel_cancellation:
+    description: "cancelling or shortening a hotel stay, refunds, non-refundable rates"
     category: accommodation
     handler: policy
 
   weather:
+    description: "weather or forecast at a destination, optionally on a date"
     category: destination
     handler: weather
     required_slots: [destination]
     optional_slots: [date_start]
   food:
+    description: "local dishes, food specialities and where to eat at a destination"
     category: destination
     handler: llm_knowledge
     required_slots: [destination]
   attractions:
+    description: "sights, museums, activities and things to do at a destination"
     category: destination
     handler: llm_knowledge
     required_slots: [destination]
 
   currency_exchange:
+    description: "exchange rates and converting an amount from one currency to another"
     category: practical
     handler: currency
     required_slots: [currency_from, currency_to]
     optional_slots: [amount]
     defaults: {amount: 1}
   visa_documents:
+    description: "visas, passports, entry requirements and travel documents for a country or city"
     category: practical
     handler: policy
     optional_slots: [destination]
   travel_insurance:
+    description: "travel insurance: cover, price, whether it is mandatory, claims"
     category: practical
     handler: policy
 
   payment_info:
+    description: "payment methods, when and how to pay, installments, card details"
     category: agency
     handler: policy
   booking_process:
+    description: "how booking with the agency works: making a booking, quotes, booking for someone else"
     category: agency
     handler: policy
   contact_human:
+    description: "talking to a human agent or contacting the agency"
     category: agency
     handler: template

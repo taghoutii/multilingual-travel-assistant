@@ -16,13 +16,37 @@ llm_client:
   backoff_max_s: 20.0
 
 # OpenAI-compatible endpoints. api_key_env names the variable in .env.
+# limits: client-side pacing (the client waits instead of relying on 429 errors). When a daily
+# limit is reached, the run stops cleanly and resumes the next day. null = not enforced locally.
 providers:
   groq:
     base_url: https://api.groq.com/openai/v1
     api_key_env: GROQ_API_KEY
+    limits:                       # free plan, openai/gpt-oss-120b (console.groq.com/docs/rate-limits)
+      requests_per_minute: 30
+      tokens_per_minute: 8000
+      requests_per_day: 1000
+      tokens_per_day: 200000
+      day_timezone: UTC           # reset time not documented; Groq's RPD headers are also checked
   gemini:
     base_url: https://generativelanguage.googleapis.com/v1beta/openai/
     api_key_env: GEMINI_API_KEY
+    limits:                       # free tier, gemini-3.5-flash-lite (AI Studio, 2026-12-04)
+      requests_per_minute: 15
+      tokens_per_minute: 250000
+      requests_per_day: 500
+      tokens_per_day: null        # no daily token limit on the free tier
+      day_timezone: America/Los_Angeles   # RPD quotas reset at midnight Pacific time
+
+# Max output tokens per call type (for gpt-oss this includes reasoning tokens). A call that hits
+# its cap is logged (finish_reason "length"). understanding also caps local Qwen generation.
+max_output_tokens:
+  understanding: 512              # longest gold answer: 90 Qwen tokens
+  generation: 1024                # merged answer for up to 3 sub-requests
+  llm_knowledge: 768              # food / attractions facts handed to the generator
+
+# One JSONL file per run with every API call (tokens, latency, attempts, status).
+api_log_dir: outputs/api_calls
 
 # API models by role. `family` is used to check that the RAGAS judge differs from the generator.
 # model: null = not chosen yet (confirmed with the user before pinning).
@@ -39,22 +63,33 @@ models:
     temperature: 0.0
   ragas_judge:
     provider: gemini
-    model: null   # Gemini Flash version confirmed in Phase 6
+    model: gemini-3.5-flash-lite   # newest stable Flash-Lite in the models list (2026-12-04)
     family: gemini
     temperature: 0.0
 
-understanding_base_model: null   # Qwen instruct ~1.5-2B, confirmed in Phase 3
+# Stage 3 (model A). Base model confirmed in Phase 3; revision = Hugging Face commit.
+understanding:
+  base_model: Qwen/Qwen3-1.7B
+  revision: 70d244cc86ccca08cf5af4e1e306ecf908b1ad5e
+  enable_thinking: false        # always, in training and inference
+  constrained_decoding: true    # JSON-schema constrained generation for local Qwen; off = debugging only
+  adapter: null                 # private Hugging Face repo of the LoRA adapter, set after training
+  adapter_revision: null
+  xlmr_model: null              # Hugging Face repo or local dir of the fine-tuned XLM-R (benchmark only)
+  api_reasoning_effort: low     # gpt-oss reasoning effort: low | medium | high (benchmark: low)
+  retries: 1                    # production: retry once with the validation error appended
+  fallback_role: understanding_api   # production: model role used after a failed retry
 embeddings_model: sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
 
 # Stage 1. Thresholds chosen on the synthetic data.
 language_id:
-  model: lid.176.ftz            # in models/, fetched by scripts/download_models.py
+  model: lid.176.ftz            # in models/, fetched by scripts/data/download_models.py
   unsupported_min_prob: 0.85    # top label outside fr/en/ar at or above this -> unsupported
   keep_previous_below: 0.5      # multi-turn: a weaker detection keeps the previous language
 
 # Stage 2. One-Class SVM on embeddings of in-scope training queries.
 scope_gate:
-  model_file: scope_gate.joblib # in models/, written by scripts/train_scope_gate.py
+  model_file: scope_gate.joblib # in models/, written by scripts/train/train_scope_gate.py
   target_in_scope_accept: 0.97  # threshold = score quantile accepting this share of in-scope val
   nu_grid: [0.01, 0.02, 0.05, 0.1]
   gamma_grid: [scale, 2.0, 4.0, 8.0]   # capped at 8: above it scores saturate (template memorization)

@@ -1,4 +1,4 @@
-# Secrets  
+# Secrets
 .env
 
 # Data that is not published
@@ -13,6 +13,7 @@ adapters/
 *.gguf
 *.safetensors
 mlruns/
+outputs/
 
 # Python environment and caches
 .venv/

@@ -5,13 +5,14 @@ that labels mean the same thing everywhere.
 
 ## Files
 
-| File | Source value | Content |
-|---|---|---|
-| `data/test/generated_validated.jsonl` | `generated_validated` | main test set; every label checked and corrected by hand |
-| `data/test/human.jsonl` (optional) | `human` | queries written by hand |
-| `data/test/massive_off_topic.jsonl` | `massive` | off-topic queries from MASSIVE, built by `scripts/fetch_massive.py`; never edited |
+| File | `source` value |
+|---|---|
+| `data/test/generated_validated.jsonl` | `generated_validated` |
+| `data/test/human.jsonl` (optional) | `human` |
+| `data/test/massive_off_topic.jsonl` | `massive` |
 
-Test files are not committed. Never edit `massive_off_topic.jsonl` by hand.
+Provenance and counts of each file: [DATA.md](../DATA.md#test-set). Test files are not committed.
+Never edit `massive_off_topic.jsonl` by hand (it is built by `scripts/data/fetch_massive.py`).
 
 ## Record format
 
@@ -72,7 +73,9 @@ with no date); the assistant asks for the rest.
    `20 ديسمبر`, "au Caire" → `Caire`, "to the United States" → `United States`.
 5. **Shared information is copied.** "A flight to Rome and a hotel there" → both requests get
    `"destination": "Rome"`. A hotel booked "for 2 nights" after a flight "on 3 March" gets
-   `"date_start": "3 March"` and `"date_end": "2 nights"`.
+   `"date_start": "3 March"` and `"date_end": "2 nights"`. A traveler count given for the flight is
+   copied to the hotel of the same trip: "a flight to Rome for 2 people and a hotel there" → both
+   requests get `"travelers": 2`.
 6. **Ranges sharing a month: full date at each end.** "du 20 au 25 décembre" → `20 décembre` and
    `25 décembre`; "March 3 to 7" → `March 3` and `March 7`.
 7. **Numbers become numbers.** "deux personnes" → `"travelers": 2`, "cinq cents dinars" →
@@ -94,7 +97,7 @@ with no date); the assistant asks for the rest.
 ## How dates and currencies are normalized
 
 Gold labels keep the raw text; code turns them into values (reference date: the eval reference
-date in `configs/settings.yaml`). `scripts/validate_data.py` reports every gold date span that
+date in `configs/settings.yaml`). `scripts/data/validate_data.py` reports every gold date span that
 does not normalize, so it can be rephrased or checked.
 
 - A weekday, "this <weekday>" or "next <weekday>" is the first such day after the reference date.
@@ -119,7 +122,7 @@ For every line:
 Then run:
 
 ```bash
-uv run --group ml python scripts/validate_data.py
+uv run --group ml python scripts/data/validate_data.py
 ```
 
 and fix what it reports in the test files: schema errors, unknown subcategories, places not in the
