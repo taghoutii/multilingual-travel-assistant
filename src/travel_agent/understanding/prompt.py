@@ -107,7 +107,8 @@ def parse_output(raw: str, taxonomy: Taxonomy | None = None) -> ParsedQuery:
 
     Valid = JSON, a valid `ParsedQuery`, and each request uses only its subcategory's slots
     (taxonomy.yaml). A slot outside them makes the whole output invalid: it is never stripped.
-    Null entities are dropped first (strict API schemas write absent slots as null).
+    Null entities are dropped first (an answer may write an absent slot as null instead of
+    omitting it; both mean the same).
     """
     text = raw.strip()
     try:

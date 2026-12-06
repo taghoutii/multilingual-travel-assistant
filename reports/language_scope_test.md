@@ -1,5 +1,11 @@
 # Language ID and scope gate: test
 
+Language ID (fastText, fr/en/ar) and scope gate (One-Class SVM, nu=0.01, gamma=8.0, threshold -0.0147) on the held-out test files.
+
+Language ID accuracy 98.2% (218/222); in-scope accepted 93.7% (208/222); off-topic rejected 89.4% (161/180).
+
+Lowest by language: in-scope acceptance en 84.7% (61/72); off-topic rejection ar 81.7% (49/60).
+
 Rates with Wilson 95% intervals. Test = the test files in data/test/ (generated_validated, human, massive_off_topic). Language accuracy excludes MASSIVE (its labels follow the locale).
 
 Records: 402 (222 in scope, 180 off topic).
@@ -19,12 +25,6 @@ Wrongly flagged as unsupported: 0.0% [0.0, 1.7] (0/222)
 | ar | 100.0% [95.2, 100.0] (76/76) |
 | en | 100.0% [94.9, 100.0] (72/72) |
 | fr | 94.6% [86.9, 97.9] (70/74) |
-
-**Accuracy per style**
-
-| group | rate [95% CI] (hits/n) |
-|---|---|
-| generated_validated | 98.2% [95.5, 99.3] (218/222) |
 
 **Accuracy per decision rule**
 
@@ -67,12 +67,6 @@ Off-topic rejected: 89.4% [84.1, 93.1] (161/180)
 | 1 | 92.3% [87.5, 95.4] (168/182) |
 | 2 | 100.0% [80.6, 100.0] (16/16) |
 | 3 | 100.0% [86.2, 100.0] (24/24) |
-
-**In-scope accepted per style**
-
-| group | rate [95% CI] (hits/n) |
-|---|---|
-| generated_validated | 93.7% [89.7, 96.2] (208/222) |
 
 **In-scope accepted, out-of-catalog city**
 
@@ -149,5 +143,5 @@ Off-topic accepted (highest scores):
 
 | stage | p50 ms | p95 ms |
 |---|---|---|
-| language ID | 0.03 | 0.06 |
-| scope gate (embedding + SVM) | 18.9 | 27.3 |
+| language ID | 0.10 | 0.18 |
+| scope gate (embedding + SVM) | 49.0 | 71.0 |

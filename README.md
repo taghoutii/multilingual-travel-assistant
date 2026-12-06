@@ -1,90 +1,86 @@
 # Demo Travel Agency — multilingual travel assistant
 
-A text-to-text conversational assistant for a fictional travel agency, answering in French, English
-and Arabic. It parses a travel request (possibly containing several sub-requests) into
-structured data, calls external data sources, and writes one answer grounded in that data.
+A text-to-text assistant for a fictional travel agency that answers in French, English and Arabic.
+It splits a message into up to three requests, calls the matching data sources, and writes one
+answer grounded in that data. The understanding step compares a small fine-tuned open model with
+prompting, a large API model and a classifier.
 
 Status: work in progress.
 
-## Setup
+## Architecture
+
+1. **Language ID**: fastText `lid.176`, restricted to fr / en / ar.
+2. **Scope gate**: One-Class SVM on multilingual sentence embeddings; off-topic messages get a
+   reply listing what the assistant can help with.
+3. **Understanding**: Qwen3-1.7B + LoRA with JSON-schema constrained decoding → 1 to 3 requests
+   (subcategory + entities); one retry, then a gpt-oss-120b fallback.
+4. **Normalization**: dates (fr / en / ar) to ISO, places to a 32-city catalog, currencies to ISO 4217.
+5. **Dialogue state**: per-session slots carried over between turns; clarification questions for
+   missing information.
+6. **Router**: subcategory → handler (`configs/taxonomy.yaml`, 15 subcategories).
+7. **Handlers** (in parallel): weather (OpenWeatherMap), currency (ExchangeRate-API), fictional
+   flights and hotels, agency policy documents, general destination knowledge.
+8. **Generation**: gpt-oss-120b writes one answer from the handler results only, in the user's
+   language.
+9. **UI**: Gradio chat on FastAPI.
+
+## Quickstart
 
 Requires [uv](https://docs.astral.sh/uv/) (Python 3.11 is installed by uv if missing).
 
 ```bash
-uv sync
-cp .env.example .env   
+uv sync                    # add --group ml for embeddings, local models and training
+cp .env.example .env       # API keys
+
+uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest
+
+uv run --group ml python scripts/data/download_models.py --embeddings
+uv run --group ml python scripts/train/train_scope_gate.py
+uv run --group ml python scripts/eval/eval_language_scope.py --split test
+uv run python scripts/eval/predict_understanding.py --contender gpt_oss --data <jsonl>
 ```
 
-The `ml` dependency group (sentence-transformers, torch) is only needed for embedding-based
-steps such as the data leakage check and the scope gate: `uv sync --group ml`.
+LoRA and XLM-R training and the local predictions run in the Kaggle notebooks (`notebooks/`, T4 GPU).
 
-## Checks
+## Results
 
-```bash
-uv run ruff check .
-uv run ruff format --check .
-uv run mypy
-uv run pytest
-```
+| Stage | Test result | Report |
+|---|---|---|
+| Language ID | 98.2% accuracy | [language_scope_test.md](reports/language_scope_test.md) |
+| Scope gate | 93.7% of in-scope messages accepted, 89.4% of off-topic messages rejected | [language_scope_test.md](reports/language_scope_test.md) |
+| Understanding | benchmark of the four contenders: to come | — |
 
 ## Data
 
-See [DATA.md](DATA.md). Useful commands:
-
-```bash
-uv run python scripts/data/build_lookups.py             # data/lookups/ from the configs
-uv run python scripts/data/build_mocks.py               # fictional flights and hotels
-uv run python scripts/data/fetch_massive.py             # off-topic test queries from MASSIVE
-uv run --group ml python scripts/data/validate_data.py  # all dataset checks
-```
-
-Off-topic test queries come from [MASSIVE](https://github.com/alexa/massive) (FitzGerald et al.,
-2022), released by Amazon under the CC BY 4.0 license.
-
-## Language ID and scope gate
-
-The first two pipeline stages pick the reply language (fastText `lid.176`, restricted to French,
-English and Arabic) and decline requests outside the 15 subcategories (One-Class SVM on
-multilingual sentence embeddings). Declined requests get a reply listing what the assistant can
-help with, in the user's language (`configs/refusal_templates.yaml`).
-
-```bash
-uv run --group ml python scripts/data/download_models.py --embeddings  # models/ (git-ignored)
-uv run --group ml python scripts/train/train_scope_gate.py              # models/scope_gate.joblib
-uv run --group ml python scripts/eval/eval_language_scope.py            # reports/language_scope_val.md
-uv run --group ml python scripts/eval/eval_language_scope.py --split test
-```
-
-## Query understanding
-
-Stage 3 turns a message into 1 to 3 requests (subcategory + entities) as JSON. Four contenders are
-compared on the same prompt and schema: Qwen3-1.7B prompted zero-shot, Qwen3-1.7B + LoRA,
-gpt-oss-120b (Groq, reasoning effort `low`) and an XLM-R multi-label classifier (subcategories
-only). Training and local predictions run in the Kaggle notebooks (`notebooks/`, T4 GPU).
-
-```bash
-uv run --group ml python scripts/train/train_lora.py --help
-uv run --group ml python scripts/train/train_xlmr.py --help
-uv run --group ml python scripts/eval/predict_understanding.py --contender qwen_lora --data <file>
-uv run python scripts/eval/predict_understanding.py --contender gpt_oss --data <file>
-```
-
-Predictions are saved one line per query as they are produced (`outputs/predictions/`, with a
-`.meta.json` run file). Running the same command again resumes the run. API calls are paced to
-the provider's free-tier limits (`configs/settings.yaml`) and logged in `outputs/api_calls/`;
-when a daily limit is reached the run stops (exit code 3) and is resumed the next day.
+- Training and validation data are synthetic ([DATA.md](DATA.md)).
+- The main test set was generated with Gemini; its labels were reviewed by automated checks and an
+  automated label review following the [annotation guide](docs/annotation_guide.md), with
+  ambiguous cases decided by the author.
+- Off-topic test queries come from [MASSIVE](https://github.com/alexa/massive) (FitzGerald et al.,
+  2022), released by Amazon under the CC BY 4.0 license.
 
 ## Limitations
 
-- The test set is model-generated rather than written by real users: test labels were generated
-  with Gemini, reviewed by automated checks and an assisted label review following the annotation
-  guide, with ambiguous cases decided by the author.
+- The test set is model-generated rather than written by real users (see Data).
 - Questions outside the 15 supported subcategories are not handled (the assistant declines them).
   Travel requests just outside them (car rental, trains, buses, taxis, cruises) are often not
   recognized as off-topic by the scope gate.
-- On the test set (`reports/language_scope_test.md`), the scope gate accepts only 84.7% of English
-  in-scope messages (61/72), against 97.4% for Arabic and 98.6% for French: casual or mixed-language
-  payment and contact-a-person messages score just below the threshold. It rejects 81.7% of Arabic
-  off-topic messages (49/60), against 96.7% for English and 90.0% for French: food-ordering and
-  calendar requests get through. The threshold is tuned on validation only.
+- The scope gate is weaker on English in-scope messages (84.7% accepted: casual payment and
+  contact-a-person requests) and on Arabic off-topic messages (81.7% rejected: food-ordering and
+  calendar requests); see [the test report](reports/language_scope_test.md).
 - Destinations are limited to a fixed catalog of 32 cities.
+
+## Project layout
+
+```
+configs/     taxonomy, destination catalog, settings, training settings, templates
+prompts/     understanding prompts
+data/        policies/, mocks/, lookups/ (committed); synthetic/ and test/ (not committed)
+docs/        annotation guide
+src/travel_agent/
+  core/  gate/  understanding/  normalization/  datasets/  eval/  handlers/  pipeline/
+scripts/     data/, train/, eval/ command-line entry points
+notebooks/   Kaggle training and prediction notebooks
+reports/     generated evaluation reports
+tests/       unit tests (offline: every HTTP and LLM call is mocked)
+```

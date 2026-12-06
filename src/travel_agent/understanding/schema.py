@@ -4,8 +4,6 @@
 - `decoding_schema()`: the schema used to constrain generation. One alternative per subcategory,
   each allowing only that subcategory's slots, so constrained decoding enforces the slot rules
   stated in the prompt. Keys are ordered as in the prompt schema (subcategory, then entities).
-- `decoding_schema(strict=True)`: the same constraint in the form Groq's strict mode accepts
-  (every property required, so absent entities are written as null and dropped when parsing).
 - `schema_sha256()`: hash of the schema enforced at generation, recorded in a run's identity.
 """
 
@@ -35,8 +33,8 @@ def entity_types() -> dict[str, str]:
     return out
 
 
-def _entity_property(json_type: str, nullable: bool) -> dict[str, Any]:
-    prop: dict[str, Any] = {"type": [json_type, "null"] if nullable else json_type}
+def _entity_property(json_type: str) -> dict[str, Any]:
+    prop: dict[str, Any] = {"type": json_type}
     if json_type == "integer":
         prop["minimum"] = 1
     elif json_type == "number":
@@ -62,7 +60,7 @@ def _wrap(request_schema: dict[str, Any], max_requests: int) -> dict[str, Any]:
 
 def prompt_schema(taxonomy: Taxonomy | None = None) -> dict[str, Any]:
     taxonomy = taxonomy or get_taxonomy()
-    entities = {name: _entity_property(t, nullable=False) for name, t in entity_types().items()}
+    entities = {name: _entity_property(t) for name, t in entity_types().items()}
     request = {
         "type": "object",
         "properties": {
@@ -79,7 +77,7 @@ def prompt_schema(taxonomy: Taxonomy | None = None) -> dict[str, Any]:
     return _wrap(request, get_settings().max_sub_requests)
 
 
-def decoding_schema(taxonomy: Taxonomy | None = None, *, strict: bool = False) -> dict[str, Any]:
+def decoding_schema(taxonomy: Taxonomy | None = None) -> dict[str, Any]:
     taxonomy = taxonomy or get_taxonomy()
     types_by_field = entity_types()
     alternatives = []
@@ -87,12 +85,9 @@ def decoding_schema(taxonomy: Taxonomy | None = None, *, strict: bool = False) -
         slots = [f for f in types_by_field if f in spec.slots]  # schema order
         entities: dict[str, Any] = {
             "type": "object",
-            "properties": {f: _entity_property(types_by_field[f], strict) for f in slots},
+            "properties": {f: _entity_property(types_by_field[f]) for f in slots},
             "additionalProperties": False,
         }
-        if strict and slots:
-            # Groq rejects `required` next to an empty `properties` (read as missing)
-            entities["required"] = slots
         alternatives.append(
             {
                 "type": "object",

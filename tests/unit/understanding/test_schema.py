@@ -70,14 +70,7 @@ def test_keys_ordered_subcategory_then_entities() -> None:
         assert fields == [f for f in entity_types() if f in fields]
 
 
-def test_strict_schema_requires_every_slot_as_nullable() -> None:
-    strict = decoding_schema(strict=True)
-    for alt in strict["properties"]["requests"]["items"]["anyOf"]:
-        entities = alt["properties"]["entities"]
-        assert entities.get("required", []) == list(entities["properties"])
-        if not entities["properties"]:  # Groq: no `required` next to empty properties
-            assert "required" not in entities
-        assert all("null" in p["type"] for p in entities["properties"].values())
+def test_null_entities_are_dropped_before_validation() -> None:
     raw = (
         '{"requests":[{"subcategory":"weather",'
         '"entities":{"destination":"Rome","date_start":null}}]}'
@@ -96,5 +89,5 @@ def test_schema_hash_changes_with_the_schema() -> None:
     from travel_agent.understanding.schema import schema_sha256
 
     assert schema_sha256(None) is None
-    plain, strict = schema_sha256(decoding_schema()), schema_sha256(decoding_schema(strict=True))
-    assert plain == schema_sha256(decoding_schema()) and plain != strict
+    decoding, generic = schema_sha256(decoding_schema()), schema_sha256(prompt_schema())
+    assert decoding == schema_sha256(decoding_schema()) and decoding != generic

@@ -6,7 +6,6 @@ only synthetic files may be rewritten (dropping leaked examples) by the script.
 
 from __future__ import annotations
 
-import json
 import math
 from collections import Counter, defaultdict
 from collections.abc import Callable, Sequence
@@ -18,6 +17,7 @@ from typing import Any, Literal
 from pydantic import ValidationError
 from rapidfuzz import fuzz, process
 
+from travel_agent.core.jsonl import iter_jsonl
 from travel_agent.core.schemas import ParsedQuery
 from travel_agent.core.taxonomy import Taxonomy
 from travel_agent.normalization.dates import resolve_dates
@@ -69,20 +69,9 @@ class Leak:
 def load_jsonl(path: Path, kind: Literal["synthetic", "test"]) -> tuple[Dataset, list[Issue]]:
     source = "synthetic" if kind == "synthetic" else TEST_SOURCES.get(path.name, "human")
     ds = Dataset(path.name, kind, source)
-    issues: list[Issue] = []
-    with path.open(encoding="utf-8") as f:
-        for n, line in enumerate(f, 1):
-            if not line.strip():
-                continue
-            try:
-                rec = json.loads(line)
-            except json.JSONDecodeError as exc:
-                issues.append(Issue("error", "json", path.name, f"line {n}", str(exc)))
-                continue
-            if not isinstance(rec, dict):
-                issues.append(Issue("error", "json", path.name, f"line {n}", "not an object"))
-                continue
-            ds.records.append(rec)
+    bad: list[tuple[int, str]] = []
+    ds.records = [rec for _, rec in iter_jsonl(path, bad)]
+    issues = [Issue("error", "json", path.name, f"line {n}", reason) for n, reason in bad]
     return ds, issues
 
 

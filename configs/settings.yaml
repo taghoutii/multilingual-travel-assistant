@@ -76,7 +76,6 @@ understanding:
   adapter: null                 # private Hugging Face repo of the LoRA adapter, set after training
   adapter_revision: null
   xlmr_model: null              # Hugging Face repo or local dir of the fine-tuned XLM-R (benchmark only)
-  api_structured_output: json_object  # gpt-oss on Groq: json_object (no schema sent) | strict | best_effort
   api_reasoning_effort: low     # gpt-oss reasoning effort: low | medium | high (benchmark: low)
   retries: 1                    # production: retry once with the validation error appended
   fallback_role: understanding_api   # production: model role used after a failed retry

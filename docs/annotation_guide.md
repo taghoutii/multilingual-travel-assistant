@@ -5,13 +5,14 @@ that labels mean the same thing everywhere.
 
 ## Files
 
-| File | Source value | Content |
-|---|---|---|
-| `data/test/generated_validated.jsonl` | `generated_validated` | main test set; generated with Gemini, labels reviewed by automated checks and an assisted label review following this guide, ambiguous cases decided by the author |
-| `data/test/human.jsonl` (optional) | `human` | queries written by hand |
-| `data/test/massive_off_topic.jsonl` | `massive` | off-topic queries from MASSIVE, built by `scripts/data/fetch_massive.py`; never edited |
+| File | `source` value |
+|---|---|
+| `data/test/generated_validated.jsonl` | `generated_validated` |
+| `data/test/human.jsonl` (optional) | `human` |
+| `data/test/massive_off_topic.jsonl` | `massive` |
 
-Test files are not committed. Never edit `massive_off_topic.jsonl` by hand.
+Provenance and counts of each file: [DATA.md](../DATA.md#test-set). Test files are not committed.
+Never edit `massive_off_topic.jsonl` by hand (it is built by `scripts/data/fetch_massive.py`).
 
 ## Record format
 

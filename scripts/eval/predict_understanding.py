@@ -35,6 +35,7 @@ from typing import Any
 
 from travel_agent.core.api_log import ApiCallLog
 from travel_agent.core.config import PROJECT_ROOT, get_settings
+from travel_agent.core.jsonl import read_jsonl
 from travel_agent.core.seed import set_seed
 from travel_agent.understanding.base import Understander
 from travel_agent.understanding.prompt import system_prompt
@@ -52,13 +53,7 @@ EXIT_DAILY_LIMIT = 3
 
 
 def load_records(path: Path, limit: int | None) -> list[dict[str, Any]]:
-    records = []
-    with path.open(encoding="utf-8") as f:
-        for line in f:
-            if line.strip():
-                rec = json.loads(line)
-                if rec.get("in_scope"):
-                    records.append(rec)
+    records = [rec for rec in read_jsonl(path) if rec.get("in_scope")]
     return records[:limit] if limit else records
 
 
@@ -119,9 +114,9 @@ def build(args: argparse.Namespace, run: str) -> tuple[Understander, dict[str, A
             "provider": model_cfg.provider,
             "model": model_cfg.model,
             "revision": None,  # API model: the served model name is recorded per invocation
-            "structured_output": api.mode,
+            "structured_output": api.output_mode,
             "output_mode": api.output_mode,
-            "decoding_schema_sha256": schema_sha256(api.schema),
+            "decoding_schema_sha256": None,  # JSON mode: no schema enforced at generation
             "reasoning_effort": api.reasoning_effort,
             "temperature": model_cfg.temperature,
             "max_output_tokens": api.max_tokens,

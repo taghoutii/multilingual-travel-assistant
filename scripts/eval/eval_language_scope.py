@@ -95,6 +95,42 @@ def timed(fn: Callable[[str], Any], texts: list[str]) -> tuple[list[Any], list[f
     return out, ms
 
 
+def pct(r: Rate) -> str:
+    return f"{100 * r.value:.1f}% ({r.hits}/{r.n})"
+
+
+def lowest(rows: dict[str, Rate]) -> str:
+    group = min(rows, key=lambda g: rows[g].value)
+    return f"{group} {pct(rows[group])}"
+
+
+def summary(
+    split: str,
+    meta: dict[str, Any],
+    threshold: float,
+    lid_acc: Rate,
+    in_by_lang: dict[str, Rate],
+    off_by_lang: dict[str, Rate],
+) -> list[str]:
+    """Three lines: what is measured, headline rates, weakest language per gate rate."""
+    data = "synthetic validation (tuning data)" if split == "val" else "the held-out test files"
+    accepted = Rate(sum(r.hits for r in in_by_lang.values()), sum(r.n for r in in_by_lang.values()))
+    rejected = Rate(
+        sum(r.hits for r in off_by_lang.values()), sum(r.n for r in off_by_lang.values())
+    )
+    return [
+        f"Language ID (fastText, fr/en/ar) and scope gate (One-Class SVM, nu={meta.get('nu')}, "
+        f"gamma={meta.get('gamma')}, threshold {threshold:.4f}) on {data}.",
+        "",
+        f"Language ID accuracy {pct(lid_acc)}; in-scope accepted {pct(accepted)}; "
+        f"off-topic rejected {pct(rejected)}.",
+        "",
+        f"Lowest by language: in-scope acceptance {lowest(in_by_lang)}; "
+        f"off-topic rejection {lowest(off_by_lang)}.",
+        "",
+    ]
+
+
 def table(title: str, rows: dict[str, Rate], label: str = "group") -> list[str]:
     lines = [f"**{title}**", "", f"| {label} | rate [95% CI] (hits/n) |", "|---|---|"]
     lines += [f"| {g} | {r.fmt()} |" for g, r in rows.items()]
@@ -159,7 +195,9 @@ def main() -> int:
     out += table(
         "Accuracy per language", grouped((records[i]["lang"], lid_ok[i]) for i in lid_scored)
     )
-    out += table("Accuracy per style", grouped((style(records[i]), lid_ok[i]) for i in lid_scored))
+    lid_styles = grouped((style(records[i]), lid_ok[i]) for i in lid_scored)
+    if len(lid_styles) > 1:  # a single style (one test source) would repeat the total
+        out += table("Accuracy per style", lid_styles)
     reasons = grouped((lang_results[i].reason, lid_ok[i]) for i in lid_scored)
     out += table("Accuracy per decision rule", reasons, "rule")
 
@@ -195,28 +233,24 @@ def main() -> int:
         f"Off-topic rejected: {rate(not accepted[i] for i in off_topic).fmt()}",
         "",
     ]
-    out += table(
-        "In-scope accepted per language",
-        grouped((records[i]["lang"], accepted[i]) for i in in_scope),
-    )
+    in_by_lang = grouped((records[i]["lang"], accepted[i]) for i in in_scope)
+    off_by_lang = grouped((records[i]["lang"], not accepted[i]) for i in off_topic)
+    out += table("In-scope accepted per language", in_by_lang)
     out += table(
         "In-scope accepted per request count",
         grouped((n_requests(records[i]), accepted[i]) for i in in_scope),
         "requests",
     )
-    out += table(
-        "In-scope accepted per style", grouped((style(records[i]), accepted[i]) for i in in_scope)
-    )
+    gate_styles = grouped((style(records[i]), accepted[i]) for i in in_scope)
+    if len(gate_styles) > 1:
+        out += table("In-scope accepted per style", gate_styles)
     if any((records[i].get("meta") or {}).get("out_of_catalog") for i in in_scope):
         ooc = grouped(
             (str(bool((records[i].get("meta") or {}).get("out_of_catalog"))), accepted[i])
             for i in in_scope
         )
         out += table("In-scope accepted, out-of-catalog city", ooc, "out of catalog")
-    out += table(
-        "Off-topic rejected per language",
-        grouped((records[i]["lang"], not accepted[i]) for i in off_topic),
-    )
+    out += table("Off-topic rejected per language", off_by_lang)
     out += table(
         "Off-topic rejected per kind",
         grouped((off_kind(records[i]), not accepted[i]) for i in off_topic),
@@ -245,6 +279,8 @@ def main() -> int:
         f"{percentile(gate_ms, 95):.1f} |",
         "",
     ]
+    lid_acc = rate(lid_ok[i] for i in lid_scored)
+    out[2:2] = summary(args.split, meta, gate.threshold, lid_acc, in_by_lang, off_by_lang)
     REPORTS.mkdir(exist_ok=True)
     path = REPORTS / f"language_scope_{args.split}.md"
     path.write_text("\n".join(out), encoding="utf-8", newline="\n")

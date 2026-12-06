@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import json
 from abc import ABC, abstractmethod
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -70,17 +70,6 @@ def prediction_record(record_id: str, prediction: Prediction) -> dict[str, Any]:
         "output_tokens": prediction.output_tokens,
         "error": prediction.error,
     }
-
-
-def write_predictions(path: Path, rows: Iterable[dict[str, Any]]) -> int:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    n = 0
-    with path.open("w", encoding="utf-8", newline="\n") as f:
-        for row in rows:
-            f.write(json.dumps(row, ensure_ascii=False) + "\n")
-            f.flush()
-            n += 1
-    return n
 
 
 def read_predictions(path: Path) -> Iterator[dict[str, Any]]:

@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from travel_agent.core.api_log import API_LOG_FIELDS, ApiCallLog, usage_since
-from travel_agent.core.jsonl import append_jsonl, completed_ids, repair_tail
+from travel_agent.core.jsonl import append_jsonl, completed_ids, iter_jsonl, read_jsonl, repair_tail
 
 
 def test_call_log_writes_every_field(tmp_path: Path) -> None:
@@ -53,3 +53,20 @@ def test_repair_tail_drops_invalid_json_line(tmp_path: Path) -> None:
 
 def test_completed_ids_of_missing_file(tmp_path: Path) -> None:
     assert completed_ids(tmp_path / "none.jsonl") == set()
+
+
+def test_read_jsonl_skips_blank_lines_and_applies_limit(tmp_path: Path) -> None:
+    path = tmp_path / "d.jsonl"
+    path.write_text('{"id": "a"}\n\n{"id": "b"}\n{"id": "c"}\n', encoding="utf-8")
+    assert [r["id"] for r in read_jsonl(path)] == ["a", "b", "c"]
+    assert [r["id"] for r in read_jsonl(path, limit=2)] == ["a", "b"]
+
+
+def test_bad_lines_raise_or_are_collected(tmp_path: Path) -> None:
+    path = tmp_path / "d.jsonl"
+    path.write_text('{"id": "a"}\n{not json\n[1]\n', encoding="utf-8")
+    with pytest.raises(ValueError, match=r"d.jsonl line 2"):
+        read_jsonl(path)
+    bad: list[tuple[int, str]] = []
+    assert [n for n, _ in iter_jsonl(path, bad)] == [1]
+    assert [n for n, _ in bad] == [2, 3] and bad[1][1] == "not an object"

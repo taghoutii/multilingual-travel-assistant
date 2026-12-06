@@ -1,15 +1,48 @@
-"""Resumable JSONL output: one line per item, written as it goes, skipped on resume.
+"""JSONL files: reading datasets, and resumable output written one line per item.
 
-Used by the prediction runs (Phase 3/4) and the RAGAS run (Phase 6). A run that stops (daily API
-limit, crash, Ctrl-C) is resumed by running the same command: items whose id is already in the
-file are skipped. A last line cut by an interruption is removed before appending.
+`read_jsonl` reads a data file (one JSON object per non-blank line). The writers serve the
+prediction runs (Phase 3/4) and the RAGAS run (Phase 6): a run that stops (daily API limit, crash,
+Ctrl-C) is resumed by running the same command; items whose id is already in the file are
+skipped, and a last line cut by an interruption is removed before appending.
 """
 
 from __future__ import annotations
 
 import json
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
+
+
+def iter_jsonl(
+    path: Path, bad_lines: list[tuple[int, str]] | None = None
+) -> Iterator[tuple[int, dict[str, Any]]]:
+    """(line number, object) for each non-blank line.
+
+    A line that is not a JSON object raises ValueError, unless `bad_lines` is given: then
+    (line number, reason) is appended to it and the line is skipped.
+    """
+    with path.open(encoding="utf-8") as f:
+        for n, line in enumerate(f, 1):
+            if not line.strip():
+                continue
+            try:
+                obj = json.loads(line)
+                reason = None if isinstance(obj, dict) else "not an object"
+            except json.JSONDecodeError as exc:
+                reason = str(exc)
+            if reason is None:
+                yield n, obj
+            elif bad_lines is None:
+                raise ValueError(f"{path.name} line {n}: {reason}")
+            else:
+                bad_lines.append((n, reason))
+
+
+def read_jsonl(path: Path, limit: int | None = None) -> list[dict[str, Any]]:
+    """All objects of a JSONL file (the first `limit` if given); a bad line raises ValueError."""
+    rows = [obj for _, obj in iter_jsonl(path)]
+    return rows[:limit] if limit else rows
 
 
 def repair_tail(path: Path) -> int:

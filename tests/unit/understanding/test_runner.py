@@ -91,6 +91,6 @@ def test_resume_refuses_a_different_setup(tmp_path: Path) -> None:
     with pytest.raises(RunMismatchError, match="prompt_sha256"):
         check_resumable(out, _identity(prompt_sha256="changed"))
     with pytest.raises(RunMismatchError, match="output_mode"):
-        check_resumable(out, _identity(output_mode="json_schema_strict"))
+        check_resumable(out, _identity(output_mode="free_text"))
     with pytest.raises(RunMismatchError, match="decoding_schema_sha256"):
         check_resumable(out, _identity(decoding_schema_sha256="changed"))

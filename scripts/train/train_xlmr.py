@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from travel_agent.core.config import HF_CACHE, PROJECT_ROOT, get_secrets, get_settings
+from travel_agent.core.jsonl import read_jsonl
 from travel_agent.core.seed import set_seed
 from travel_agent.core.taxonomy import get_taxonomy
 from travel_agent.understanding.multilabel import tune_threshold
@@ -43,12 +44,10 @@ DEFAULT_OUT = PROJECT_ROOT / "outputs" / "xlmr"
 def read_rows(path: Path, labels: list[str], limit: int | None) -> list[dict[str, Any]]:
     index = {name: i for i, name in enumerate(labels)}
     rows = []
-    for line in path.open(encoding="utf-8"):
-        if line.strip():
-            rec = json.loads(line)
-            gold = sorted({index[r["subcategory"]] for r in rec["label"]["requests"]})
-            rows.append({"id": rec["id"], "text": rec["text"], "gold": gold})
-    return rows[:limit] if limit else rows
+    for rec in read_jsonl(path, limit):
+        gold = sorted({index[r["subcategory"]] for r in rec["label"]["requests"]})
+        rows.append({"id": rec["id"], "text": rec["text"], "gold": gold})
+    return rows
 
 
 def main() -> int:

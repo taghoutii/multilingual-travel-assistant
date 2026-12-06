@@ -13,6 +13,7 @@ No test file is read.
 
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 import time
@@ -36,6 +37,9 @@ def texts(name: str, in_scope: bool) -> list[str]:
 
 
 def main() -> int:
+    argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    ).parse_args()  # no options: settings come from configs/settings.yaml
     settings = get_settings()
     cfg = settings.scope_gate
     set_seed(settings.seed)

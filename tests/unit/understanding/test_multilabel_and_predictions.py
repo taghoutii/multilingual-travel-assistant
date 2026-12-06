@@ -11,7 +11,6 @@ from travel_agent.understanding.base import (
     Prediction,
     prediction_record,
     read_predictions,
-    write_predictions,
 )
 from travel_agent.understanding.multilabel import decide, set_f1, tune_threshold
 from travel_agent.understanding.training_config import load_training_settings
@@ -63,7 +62,7 @@ def test_lora_settings_follow_the_spec() -> None:
     }
 
 
-def test_prediction_record_format(tmp_path: Path) -> None:
+def test_prediction_record_format() -> None:
     parsed = ParsedQuery.model_validate(
         {"requests": [{"subcategory": "weather", "entities": {"destination": "Rome"}}]}
     )
@@ -78,9 +77,6 @@ def test_prediction_record_format(tmp_path: Path) -> None:
     }
     assert rows[0]["latency_ms"] == 12.3
     assert rows[1]["prediction"] is None and rows[1]["error"] == "not valid JSON"
-    path = tmp_path / "p.jsonl"
-    assert write_predictions(path, rows) == 3
-    assert list(read_predictions(path)) == rows
 
 
 def test_read_predictions_rejects_other_formats(tmp_path: Path) -> None:

@@ -52,13 +52,12 @@ Not committed. Three sources, always reported separately:
 
 | Source | File | Records | Status |
 |---|---|---|---|
-| `generated_validated` | `data/test/generated_validated.jsonl` | 222 | generated with Gemini; labels reviewed by automated checks and an assisted label review following the annotation guide, with ambiguous cases decided by the author |
+| `generated_validated` | `data/test/generated_validated.jsonl` | 222 | generated with Gemini; labels reviewed by automated checks and an automated label review following the [annotation guide](docs/annotation_guide.md), with ambiguous cases decided by the author |
 | `massive` | `data/test/massive_off_topic.jsonl` | 180 | off-topic queries from MASSIVE, scope gate only |
 | `human` | `data/test/human.jsonl` | 0 | optional, written by the author |
 
-Targets for `generated_validated`: about 12 single-request queries per subcategory, about 40 multi-request
-queries and a few out-of-catalog cities, balanced across fr / en / ar.
-Current composition: 222 in-scope queries (fr 74, en 72, ar 76): 182 single-request (12 to 13 per subcategory, at least 4 per language), 40 multi-request, 9 with an out-of-catalog city.
+`generated_validated`: fr 74, en 72, ar 76; 182 single-request (12–13 per subcategory), 40
+multi-request, 9 with an out-of-catalog city.
 
 ### MASSIVE
 
@@ -67,7 +66,8 @@ Multilingual Natural Language Understanding Dataset with 51 Typologically-Divers
 released by Amazon under the **CC BY 4.0** license (`AmazonScience/massive`, version 1.1).
 
 - Official **test** split, locales fr-FR, en-US and ar-SA.
-- Scenarios: alarm, audio, calendar, cooking, email, iot, lists, music, news, play, social, takeaway (12 scenarios).
+- Scenarios (12): alarm, audio, calendar, cooking, email, iot, lists, music, news, play, social,
+  takeaway.
 - 5 utterances per scenario and locale, seeded sampling (`scripts/data/fetch_massive.py`).
 - Used for nothing else (no training, no tuning). The ar-SA utterances are largely Saudi dialect,
   not Modern Standard Arabic.
@@ -86,3 +86,12 @@ is removed. Current status: all checks pass.
 - `data/mocks/`: fictional airlines and hotels with illustrative prices (`scripts/data/build_mocks.py`).
 - `data/lookups/`: city and currency lookup tables derived from `configs/destinations.yaml` and
   `configs/currencies.yaml` (`scripts/data/build_lookups.py`).
+
+## Commands
+
+```bash
+uv run python scripts/data/build_lookups.py             # data/lookups/ from the configs
+uv run python scripts/data/build_mocks.py               # fictional flights and hotels
+uv run python scripts/data/fetch_massive.py             # off-topic test queries from MASSIVE
+uv run --group ml python scripts/data/validate_data.py  # all checks (--drop-leaks removes leaked synthetic rows)
+```

@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Any
 
 from travel_agent.core.config import HF_CACHE, PROJECT_ROOT, get_secrets, get_settings
+from travel_agent.core.jsonl import read_jsonl
 from travel_agent.core.seed import set_seed
 from travel_agent.understanding.chat_format import (
     IGNORE_INDEX,
@@ -47,10 +48,9 @@ DEFAULT_DATA = PROJECT_ROOT / "data" / "synthetic"
 DEFAULT_OUT = PROJECT_ROOT / "outputs" / "lora"
 
 
-def read_jsonl(path: Path, limit: int | None) -> list[dict[str, Any]]:
-    rows = [json.loads(line) for line in path.open(encoding="utf-8") if line.strip()]
-    rows = [{"id": r["id"], "text": r["text"], "label": r["label"]} for r in rows]  # drop meta
-    return rows[:limit] if limit else rows
+def read_rows(path: Path, limit: int | None) -> list[dict[str, Any]]:
+    rows = read_jsonl(path, limit)
+    return [{"id": r["id"], "text": r["text"], "label": r["label"]} for r in rows]  # drop meta
 
 
 def encode(
@@ -159,8 +159,8 @@ def main() -> int:
     tokenizer = AutoTokenizer.from_pretrained(tok_id, revision=tok_rev, cache_dir=str(HF_CACHE))
     tokenizer.padding_side = "right"
 
-    train_rows = read_jsonl(args.data_dir / "train.jsonl", args.limit_train)
-    val_rows = read_jsonl(args.data_dir / "val.jsonl", args.limit_val)
+    train_rows = read_rows(args.data_dir / "train.jsonl", args.limit_train)
+    val_rows = read_rows(args.data_dir / "val.jsonl", args.limit_val)
     check_training_rendering(tokenizer, train_rows[0]["text"], target_json(train_rows[0]["label"]))
     train_ds, train_skipped = encode(tokenizer, train_rows, cfg.max_length)
     val_ds, val_skipped = encode(tokenizer, val_rows, cfg.max_length)

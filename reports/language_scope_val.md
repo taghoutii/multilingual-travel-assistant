@@ -1,5 +1,11 @@
 # Language ID and scope gate: val
 
+Language ID (fastText, fr/en/ar) and scope gate (One-Class SVM, nu=0.01, gamma=8.0, threshold -0.0147) on synthetic validation (tuning data).
+
+Language ID accuracy 99.7% (784/786); in-scope accepted 97.2% (278/286); off-topic rejected 89.4% (447/500).
+
+Lowest by language: in-scope acceptance en 94.7% (90/95); off-topic rejection ar 85.6% (143/167).
+
 Rates with Wilson 95% intervals. Validation = data/synthetic/val.jsonl (in scope) + data/synthetic/off_topic.jsonl; both were used to choose the gate's threshold and hyper-parameters, so these are tuning numbers.
 
 Records: 786 (286 in scope, 500 off topic).
@@ -129,5 +135,5 @@ Off-topic accepted (highest scores):
 
 | stage | p50 ms | p95 ms |
 |---|---|---|
-| language ID | 0.07 | 0.12 |
-| scope gate (embedding + SVM) | 18.4 | 25.7 |
+| language ID | 0.10 | 0.17 |
+| scope gate (embedding + SVM) | 55.8 | 79.8 |
