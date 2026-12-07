@@ -43,7 +43,10 @@ ml = [
     "xgrammar==0.2.9",
 ]
 report = [
+    "ipykernel==7.4.0",
     "matplotlib==3.11.2",
+    "nbclient==0.11.0",
+    "nbformat==5.11.1",
 ]
 
 [build-system]
