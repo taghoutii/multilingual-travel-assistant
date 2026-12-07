@@ -1,8 +1,9 @@
 """FastAPI app: POST /chat, GET /health, and the Gradio chat UI mounted at /ui.
 
 Run: `uv run --group ml uvicorn travel_agent.serving.api:app --port 8000`, then open
-http://127.0.0.1:8000/ui. The pipeline is built once at startup (lifespan); sessions live in
-memory (see service.py for expiry, per-session locks, graceful errors and the turn log).
+http://127.0.0.1:8000/ (redirects to the UI in light mode). The pipeline is built once at
+startup (lifespan); sessions live in memory (see service.py for expiry,
+per-session locks, graceful errors and the turn log).
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ from travel_agent.pipeline.pipeline import Pipeline
 from travel_agent.serving.service import ChatService
 
 UI_PATH = "/ui"
+UI_ENTRY = f"{UI_PATH}?__theme=light"  # the design is light mode only
 
 PipelineFactory = Callable[[], Pipeline]
 
@@ -98,7 +100,7 @@ def create_app(
 
         @app.get("/", include_in_schema=False)
         async def root() -> RedirectResponse:
-            return RedirectResponse(UI_PATH)
+            return RedirectResponse(UI_ENTRY)
 
         app = mount_ui(app, UI_PATH)
     return app

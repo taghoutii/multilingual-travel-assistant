@@ -5,10 +5,11 @@ from __future__ import annotations
 import asyncio
 import json
 import time
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 from typing import Any
 
+import gradio as gr
 import httpx2
 import openai
 import pytest
@@ -17,13 +18,12 @@ from fastapi.testclient import TestClient
 from tests.fakes import FakeLLM, Harness, make_pipeline, parsed, req
 from travel_agent.core.config import Settings, load_settings
 from travel_agent.core.rate_limit import DailyLimitReached
-from travel_agent.pipeline.context import StageTrace, TurnContext
+from travel_agent.pipeline.context import TurnContext
 from travel_agent.pipeline.pipeline import STAGES
 from travel_agent.pipeline.stages import PipelineDeps
 from travel_agent.pipeline.templates import get_templates
 from travel_agent.serving.api import create_app
 from travel_agent.serving.service import ChatService
-from travel_agent.serving.trace_view import summarize
 from travel_agent.understanding.base import Prediction, Understander
 
 UNAVAILABLE = get_templates().service_unavailable
@@ -307,29 +307,14 @@ async def test_turn_log_switch_off_writes_nothing(tmp_path: Path) -> None:
     assert not any(tmp_path.iterdir())
 
 
-# ---- trace view and UI ----------------------------------------------------------------------
-
-
-async def test_trace_summary() -> None:
-    h = make_pipeline(SCRIPT)
-    response = await h.turn("weather in Rome")
-    view = summarize(response.trace)
-    assert view["language"]["lang"] == "en"
-    assert view["scope_gate"] == {"in_scope": True, "score": 0.3, "threshold": -0.0147}
-    assert view["intents"] == ["weather"] and view["understanding_path"] == "primary"
-    assert view["handlers"][0]["status"] == "ok"
-    assert [s["stage"] for s in view["stages"]] == [s.__name__ for s in STAGES]
-    assert "errors" not in view
-    error = StageTrace(stage="x", status="error", latency_ms=1, details={"error": "e"})
-    failed = summarize([error])
-    assert failed["errors"] == [{"stage": "x", "error": "e"}]
+# ---- UI ----------------------------------------------------------------------
 
 
 def test_ui_is_mounted(harness: Harness) -> None:
     app = create_app(lambda: harness.pipeline, settings=settings(), with_ui=True)
     with TestClient(app) as c:
         root = c.get("/", follow_redirects=False)
-        assert root.status_code in (302, 307) and root.headers["location"] == "/ui"
+        assert root.status_code in (302, 307) and root.headers["location"] == "/ui?__theme=light"
         assert c.get("/ui/").status_code == 200
         assert c.get("/health").json()["status"] == "ok"
 
@@ -340,64 +325,65 @@ def test_rtl_display_for_arabic() -> None:
 
     assert display_reply(TurnResponse(answer="مرحبا", language="ar")).startswith('<div dir="rtl"')
     assert display_reply(TurnResponse(answer="Hello", language="en")) == "Hello"
-    assert display_user("أريد فندقا").startswith('<div dir="rtl"')
+    assert display_user("أريد فندقا").startswith('<div dir="rtl" class="rtl">')
 
 
-def test_stage_chips_in_the_summary() -> None:
-    def entry(stage: str, status: str, **details: Any) -> StageTrace:
-        return StageTrace(stage=stage, status=status, latency_ms=1.0, details=details)
+def ui_of(harness: Harness) -> gr.Blocks:
+    """The UI on the offline pipeline (no server, handlers called directly)."""
+    from fastapi import FastAPI
 
-    trace = [
-        entry("language_id", "ok"),
-        entry("scope_gate", "stop", in_scope=False),  # off-topic refusal
-        entry("understanding", "stop", path="failed", error="invalid output"),
-        entry("dialogue_state", "stop", missing_slots={"0": ["destination"]}),
-        entry("generation", "error", error="RuntimeError: boom"),
+    from travel_agent.serving.ui import build_ui
+
+    app = FastAPI()
+    app.state.service = ChatService(harness.pipeline, settings().serving)
+    return build_ui(app)
+
+
+def click_handler(demo: gr.Blocks, button: gr.Button) -> Any:
+    (dep,) = [d for d in demo.fns.values() if d.targets == [(button._id, "click")]]
+    return dep
+
+
+async def collect(steps: AsyncIterator[tuple[Any, ...]]) -> list[tuple[Any, ...]]:
+    return [step async for step in steps]
+
+
+def test_ui_shows_typing_then_reply(harness: Harness) -> None:
+    from travel_agent.serving.ui import TYPING_HTML
+
+    demo = ui_of(harness)
+    send = next(b for b in demo.blocks.values() if getattr(b, "elem_id", None) == "send")
+    first, last = asyncio.run(collect(click_handler(demo, send).fn("weather in Rome", [], "s1")))
+    user = {"role": "user", "content": "weather in Rome"}
+    assert first == ("", [user, {"role": "assistant", "content": TYPING_HTML}])
+    assert last[1][0] == user and len(last[1]) == 2
+    assert last[1][1]["role"] == "assistant" and last[1][1]["content"] != TYPING_HTML
+
+
+def test_clicking_an_example_row_sends_its_text(harness: Harness) -> None:
+    from travel_agent.serving.ui import EXAMPLES
+
+    demo = ui_of(harness)
+    rows = [
+        b
+        for b in demo.blocks.values()
+        if isinstance(b, gr.Button) and "ask" in (b.elem_classes or [])
     ]
-    chips = {s["stage"]: s["chip"] for s in summarize(trace)["stages"]}
-    assert chips == {
-        "language_id": "ok",
-        "scope_gate": "refusal",
-        "understanding": "error",
-        "dialogue_state": "clarification",
-        "generation": "error",
-    }
+    assert [b.value for b in rows] == EXAMPLES
+    assert [("rtl-btn" in (b.elem_classes or [])) for b in rows] == [
+        False,
+        False,
+        True,
+        False,
+        False,
+    ]
+    for row in rows:  # each row sends its own label through the chat handler
+        dep = click_handler(demo, row)
+        assert dep.fn.__name__ == "respond" and dep.inputs[0] is row
 
-
-async def test_stage_chips_of_real_turns() -> None:
-    h = make_pipeline(SCRIPT, rejected_words=["laptop"])
-    ok = summarize((await h.turn("weather in Rome", session="a")).trace)
-    assert {s["chip"] for s in ok["stages"]} == {"ok"}
-    ask = summarize((await h.turn("I want a hotel in Rome", session="b")).trace)
-    last = ask["stages"][-1]
-    assert (last["stage"], last["chip"]) == ("dialogue_state", "clarification")
-    off = summarize((await h.turn("recommend a laptop", session="c")).trace)
-    assert off["stages"][-1]["chip"] == "refusal"
-
-
-def test_panel_html_escapes_and_colours_chips() -> None:
-    from travel_agent.serving.ui import render_panel
-
-    assert "Send a message" in render_panel(None)
-    html = render_panel(
-        {
-            "total_latency_ms": 1234.5,
-            "stages": [
-                {"stage": "scope_gate", "status": "ok", "latency_ms": 12.0, "chip": "ok"},
-                {
-                    "stage": "dialogue_state",
-                    "status": "stop",
-                    "latency_ms": 3.0,
-                    "chip": "clarification",
-                },
-            ],
-            "language": {"lang": "fr", "supported": True, "confidence": 0.93},
-            "intents": ["hotel_search"],
-            "handlers": [{"subcategory": "weather", "status": "error", "source": "<b>x</b>"}],
-            "errors": [{"stage": "handlers", "error": "<script>alert(1)</script>"}],
-        }
-    )
-    assert '<span class="dta-chip ok">Scope' in html
-    assert '<span class="dta-chip clarification">Dialogue' in html
-    assert "French (0.93)" in html and "hotel_search" in html
-    assert "<script>" not in html and "&lt;script&gt;" in html and "<b>x</b>" not in html
+    text = "Do I need a visa for Istanbul?"
+    harness.understander.script[text] = [parsed(req("visa_documents", destination="Istanbul"))]
+    row = next(b for b in rows if b.value == text)
+    *_, (_, history) = asyncio.run(collect(click_handler(demo, row).fn(row.value, [], "s1")))
+    assert history[0] == {"role": "user", "content": text}
+    assert history[1]["role"] == "assistant" and history[1]["content"]
