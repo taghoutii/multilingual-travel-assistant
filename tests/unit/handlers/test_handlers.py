@@ -276,3 +276,16 @@ async def test_run_handler_turns_exceptions_into_error_results() -> None:
 
     res = await run_handler(Broken(), norm("weather", destination="Rome"), context())
     assert res.status == "error" and res.source == "handler:broken"
+
+
+def test_knowledge_prompt_keeps_only_the_requested_topic() -> None:
+    from travel_agent.handlers.llm_knowledge import knowledge_prompt
+
+    food = knowledge_prompt("food", "Tunis (TN)")
+    assert '- for "food":' in food and '"attractions"' not in food
+    assert "Topic: food" in food and "Destination: Tunis (TN)" in food
+    assert "{{" not in food
+    sights = knowledge_prompt("attractions", "Rome (IT)")
+    assert '- for "attractions":' in sights and '"food"' not in sights
+    with pytest.raises(ValueError):
+        knowledge_prompt("weather", "Rome (IT)")

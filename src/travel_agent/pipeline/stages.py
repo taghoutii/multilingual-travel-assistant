@@ -66,6 +66,7 @@ class PipelineDeps:
     store: ds.SessionStore = field(default_factory=ds.SessionStore)
     today: Callable[[], date] = date.today
     understanding_info: dict[str, Any] = field(default_factory=dict)  # backend load stats
+    stage_timeout_s: float | None = None  # None = no timeout per stage
 
 
 def stop(answer: str) -> Stop:
@@ -190,12 +191,31 @@ def _summary(req: NormalizedRequest) -> dict[str, Any]:
         place = getattr(req, name)
         if place is not None:
             data[name] = place.id
+    data["city_choice"] = {
+        field: {"country": c.country.id, "cities": [city.id for city in c.cities]}
+        for field, c in req.city_choice.items()
+    }
     return {k: v for k, v in data.items() if v not in ({}, [])}
+
+
+def city_choices(req: NormalizedRequest) -> dict[str, Any]:
+    """For model B: the cities to choose from, with their names in every language."""
+    return {
+        field: {"country": c.country.names, "cities": [city.names for city in c.cities]}
+        for field, c in req.city_choice.items()
+    }
 
 
 async def normalization(ctx: TurnContext, deps: PipelineDeps) -> TurnContext | Stop:
     assert ctx.parsed is not None
-    ctx.normalized = normalize_query(ctx.parsed.requests, ctx.lang, ctx.today, deps.lookups)
+    ctx.normalized = normalize_query(
+        ctx.parsed.requests,
+        ctx.lang,
+        ctx.today,
+        deps.lookups,
+        text=ctx.understanding_input,
+        taxonomy=deps.taxonomy,
+    )
     ctx.record(requests=[_summary(r) for r in ctx.normalized])
     return ctx
 
@@ -226,11 +246,26 @@ async def dialogue_state(ctx: TurnContext, deps: PipelineDeps) -> TurnContext | 
         pending_clarification=None if pending is None else pending.turns,
     )
     if ctx.missing and not ctx.ready:  # nothing to answer yet: ask, from a template
-        items = [
-            (str(ctx.normalized[i].subcategory), slots) for i, slots in ctx.missing_slots.items()
-        ]
-        return stop(deps.templates.question(ctx.lang, items))
+        return stop(clarification(ctx, deps.templates))
     return ctx
+
+
+def clarification(ctx: TurnContext, templates: ClarifyTemplates) -> str:
+    """One line per incomplete request; a slot waiting for a city choice gets its own
+    "which city" line (duplicates, e.g. a flight and a hotel in the same country, merged)."""
+    lang = ctx.lang
+    lines: list[str] = []
+    for i, slots in ctx.missing_slots.items():
+        req = ctx.normalized[i]
+        rest = [s for s in slots if s not in req.city_choice]
+        for slot in slots:
+            if slot in req.city_choice:
+                choice = req.city_choice[slot]
+                names = [city.names[lang] for city in choice.cities]
+                lines.append(templates.which_city(lang, choice.country.names[lang], names))
+        if rest:
+            lines.append(templates.question(lang, [(str(req.subcategory), rest)]))
+    return "\n".join(dict.fromkeys(lines))
 
 
 # ---- [6] router -----------------------------------------------------------------------------
@@ -251,11 +286,20 @@ async def routing(ctx: TurnContext, deps: PipelineDeps) -> TurnContext | Stop:
 
 def missing_result(req: NormalizedRequest, slots: list[str]) -> HandlerResult:
     known = _summary(req)
-    for name in ("subcategory", "unparsed", "carried_over", "defaults_applied", "unsupported"):
+    for name in (
+        "subcategory",
+        "unparsed",
+        "carried_over",
+        "defaults_applied",
+        "unsupported",
+        "city_choice",
+    ):
         known.pop(name, None)
     data: dict[str, Any] = {"known": known}
     if req.unparsed:
         data["could_not_understand"] = dict(req.unparsed)
+    if req.city_choice:
+        data["choose_city"] = city_choices(req)
     return HandlerResult(
         subcategory=req.subcategory,
         status="missing_slots",

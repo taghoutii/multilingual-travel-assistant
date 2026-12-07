@@ -1,0 +1,122 @@
+/* Demo Travel Agency — Gradio skin. Matches ui_mockup.html.
+   Our own elements use elem_id / elem_classes set in ui.py.
+   Selectors marked VERIFY target Gradio internals: check them in DevTools
+   for the pinned Gradio version and fix only the selector, never the values. */
+
+:root {
+  --azure: #0E6BD8; --azure-deep: #0A4FA6; --sun: #FFC531; --bougain: #E0306A;
+  --mint: #12A88A; --amber: #F2A900; --ink: #17223B; --muted: #5B6B86;
+  --sky: #F3F8FD; --line: #DCE8F5; --paper: #FFFFFF;
+}
+
+/* Page */
+.gradio-container { background: var(--sky) !important; max-width: 1180px !important; margin: 0 auto !important; }
+footer { display: none !important; }
+
+/* Header (gr.HTML, elem_id="hero") */
+#hero { position: relative; background: var(--azure); color: #fff; overflow: hidden;
+        padding: 40px 48px 92px; border-radius: 0 0 28px 28px; }
+#hero h1 { margin: 0; color: #fff; font-size: clamp(34px, 4.6vw, 54px); font-weight: 800;
+           letter-spacing: -0.02em; line-height: 1.05; }
+#hero p { margin: 10px 0 0; color: #fff; opacity: .92; font-size: 18px; max-width: 46ch; }
+#hero .sun { position: absolute; right: 9%; bottom: -70px; width: 220px; height: 220px;
+             border-radius: 50%; background: var(--sun); }
+#hero .wave { position: absolute; left: 0; right: 0; bottom: -1px; width: 100%; height: 70px; display: block; }
+
+/* Main area (gr.Row elem_id="main"): one centered column, pulled up under the wave.
+   With serving.debug_panel on, the route panel sits on the right. */
+#main { margin: -36px auto 0 !important; position: relative; gap: 24px; align-items: flex-start; max-width: 820px; }
+#main.debug { max-width: none; }
+
+
+/* Typing indicator: ui.py shows a bot message <div class="typing"><span></span><span></span><span></span></div>
+   while the reply is pending, then replaces it with the reply. */
+#chat .typing { display: flex; gap: 5px; align-items: center; padding: 6px 2px; }
+#chat .typing span { width: 8px; height: 8px; border-radius: 50%; background: var(--azure); opacity: .3;
+                     animation: tp-pulse 1.2s infinite; }
+#chat .typing span:nth-child(2) { animation-delay: .2s; }
+#chat .typing span:nth-child(3) { animation-delay: .4s; }
+@keyframes tp-pulse { 0%, 80%, 100% { opacity: .3; } 40% { opacity: 1; } }
+
+/* Chat column (gr.Column elem_id="chat-col") */
+#chat-col { background: var(--paper); border: 1px solid var(--line); border-radius: 24px; padding: 8px 4px 4px; }
+#new-chat { align-self: flex-end; flex-grow: 0 !important; background: none !important; border: none !important; box-shadow: none !important;
+            color: var(--azure) !important; font-weight: 600; width: auto !important; min-width: 0 !important; }
+#new-chat:hover { background: #EAF2FD !important; }
+
+/* Chatbot (elem_id="chat") */
+#chat { border: none !important; background: transparent !important; }
+/* VERIFY: user / bot message bubbles */
+#chat .message.user, #chat .user-row .message {
+  background: var(--bougain) !important; color: #fff !important;
+  border: none !important; border-radius: 20px 20px 6px 20px !important; }
+#chat .message.bot, #chat .bot-row .message {
+  background: var(--sky) !important; color: var(--ink) !important;
+  border: 1px solid var(--line) !important; border-radius: 20px 20px 20px 6px !important; }
+#chat .message.user * { color: #fff !important; }
+/* VERIFY: hide avatar slots and copy/like buttons if present */
+#chat .avatar-container, #chat .message-buttons { display: none !important; }
+/* Right-to-left messages (ui.py wraps Arabic text in <div dir="rtl" class="rtl">) */
+#chat .rtl { direction: rtl; text-align: right; }
+
+/* Empty-chat greeting (Chatbot placeholder) */
+#chat .placeholder, #chat .placeholder-content { color: var(--muted); font-size: 18px; }
+
+/* Composer (gr.Row elem_id="composer") */
+#composer { border-top: 1px solid var(--line); padding: 14px; gap: 10px; align-items: center; }
+#msg, #msg > *, #msg .wrap { background: transparent !important; border: none !important; box-shadow: none !important; }
+#msg textarea { border: 1.5px solid var(--line) !important; border-radius: 999px !important;
+                padding: 14px 20px !important; font-size: 16px !important; background: #fff !important;
+                color: var(--ink) !important; resize: none; }
+#msg textarea:focus { border-color: var(--azure) !important; box-shadow: 0 0 0 4px #CFE2FB !important; outline: none; }
+#send { background: var(--sun) !important; color: var(--ink) !important; border: none !important;
+        border-radius: 999px !important; font-weight: 800 !important; font-size: 16px !important;
+        min-width: 110px !important; flex-grow: 0 !important; }
+#send:hover { background: #FFB800 !important; }
+
+/* Example chips (gr.Examples elem_id="examples") — VERIFY button selector */
+#examples { padding: 0 14px 16px; border: none !important; background: transparent !important; }
+#examples .label, #examples > .label-wrap { display: none !important; }
+#examples button { background: #fff !important; border: 1.5px solid #BFD6F4 !important;
+                   color: var(--azure-deep) !important; border-radius: 999px !important;
+                   padding: 7px 14px !important; font-weight: 600 !important; font-size: 14px !important; }
+#examples button:hover { background: #EAF2FD !important; border-color: var(--azure) !important; }
+
+/* Focus */
+#send:focus-visible, #new-chat:focus-visible, #examples button:focus-visible {
+  outline: 3px solid var(--azure) !important; outline-offset: 2px; }
+
+/* Route panel: debug only (serving.debug_panel). gr.HTML elem_id="route", HTML built from summarize() */
+#route { background: var(--paper); border: 1px solid var(--line); border-radius: 24px; padding: 22px 22px 18px; }
+#route h2 { margin: 0; font-size: 20px; font-weight: 800; color: var(--ink); }
+#route .sub { margin: 2px 0 16px; color: var(--muted); font-size: 14px; }
+#route .stops { list-style: none; margin: 0; padding: 0; position: relative; }
+#route .stops::before { content: ""; position: absolute; left: 7px; top: 8px; bottom: 8px; width: 2px; background: var(--line); }
+#route .stop { position: relative; display: flex; justify-content: space-between; gap: 8px;
+               padding: 5px 0 5px 28px; font-size: 15px; color: var(--ink); }
+#route .stop::before { content: ""; position: absolute; left: 1px; top: 10px; width: 14px; height: 14px;
+                       border-radius: 50%; background: var(--mint); border: 3px solid #fff; box-shadow: 0 0 0 1.5px var(--mint); }
+#route .stop.warn::before { background: var(--amber); box-shadow: 0 0 0 1.5px var(--amber); }
+#route .stop.err::before  { background: var(--bougain); box-shadow: 0 0 0 1.5px var(--bougain); }
+#route .stop.skip::before { background: #C9D3E1; box-shadow: 0 0 0 1.5px #C9D3E1; }
+#route .ms { color: var(--muted); font-variant-numeric: tabular-nums; }
+#route .sub-stops { list-style: none; margin: 0 0 4px; padding: 0 0 0 28px; font-size: 14px; color: var(--muted); }
+#route .sub-stops li { display: flex; justify-content: space-between; }
+#route .facts { margin: 16px 0 0; padding-top: 14px; border-top: 1px solid var(--line);
+                display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 14px; }
+#route .facts dt { color: var(--muted); }
+#route .facts dd { margin: 0; font-weight: 600; color: var(--ink); }
+#route .empty { color: var(--muted); font-size: 15px; margin: 0; }
+
+/* Raw trace accordion (elem_id="raw-trace") */
+#raw-trace { border: none !important; background: transparent !important; }
+#raw-trace .label-wrap span { color: var(--azure) !important; font-weight: 600; }
+
+/* Narrow screens: route goes under the chat */
+@media (max-width: 900px) {
+  #main { flex-direction: column !important; }
+  #hero { padding: 32px 24px 84px; }
+  #hero .sun { width: 150px; height: 150px; bottom: -50px; }
+}
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

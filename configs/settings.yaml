@@ -54,6 +54,16 @@ max_output_tokens:
   generation: 1024                # merged answer for up to 3 sub-requests
   llm_knowledge: 768              # food / attractions facts handed to the generator
 
+# Phase 7: FastAPI + Gradio app (local). Sessions are in memory; expiry is checked lazily on
+# each request (no background task).
+serving:
+  stage_timeout_s: 90.0           # a stage running longer is stopped: polite error reply + trace
+  session_idle_minutes: 60        # a session idle for longer is dropped
+  max_sessions: 1000              # above this, the least recently used sessions are dropped
+  turn_log:
+    enabled: true
+    path: logs/turns.jsonl        # one line per turn: session_id, message, reply, language, trace
+
 # One JSONL file per run with every API call (tokens, latency, attempts, status).
 api_log_dir: outputs/api_calls
 

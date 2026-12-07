@@ -3,10 +3,15 @@ from __future__ import annotations
 from datetime import date
 from typing import Any
 
+from travel_agent.core.destinations import load_catalog
 from travel_agent.core.schemas import Entities, Request
 from travel_agent.normalization.dates import Lang
-from travel_agent.normalization.lookups import get_lookups
-from travel_agent.normalization.normalize import NormalizedRequest, normalize_request
+from travel_agent.normalization.lookups import Lookups, build_cities, get_lookups
+from travel_agent.normalization.normalize import (
+    NormalizedRequest,
+    normalize_query,
+    normalize_request,
+)
 
 TODAY = date(2026, 12, 1)
 
@@ -44,12 +49,99 @@ def test_place_outside_the_catalog_is_flagged() -> None:
     assert out.has("destination")  # given, but not covered: the handler answers unsupported
 
 
-def test_country_only_for_visa() -> None:
+def test_country_stays_a_country_only_for_visa() -> None:
     visa = norm("visa_documents", destination="Japon")
     assert visa.destination is not None and visa.destination.kind == "country"
     assert visa.destination.id == "JP"
+    # elsewhere a catalog country with several cities becomes a choice (asked to the user)
     weather = norm("weather", destination="Japon")
-    assert weather.unsupported == {"destination": "Japon"}
+    assert weather.destination is None and not weather.unsupported
+    choice = weather.city_choice["destination"]
+    assert (choice.country.id, [c.id for c in choice.cities]) == ("JP", ["tokyo", "osaka"])
+    assert not weather.has("destination")
+    # a country outside the catalog is unsupported, as before
+    assert norm("weather", destination="Norvège").unsupported == {"destination": "Norvège"}
+
+
+# ---- country fill (model A left the destination empty) --------------------------------------
+
+
+def fill(
+    text: str, sub: str = "weather", lang: Lang = "en", lookups: Lookups | None = None, **ent: Any
+) -> NormalizedRequest:
+    request = Request.model_validate({"subcategory": sub, "entities": Entities(**ent)})
+    return normalize_query([request], lang, TODAY, lookups or get_lookups(), text=text)[0]
+
+
+def test_fill_tunisia_asks_which_city() -> None:
+    out = fill("quel temps fait-il en Tunisie", lang="fr")
+    assert out.destination_source == "country_fill"
+    choice = out.city_choice["destination"]
+    assert (choice.country.id, [c.id for c in choice.cities]) == ("TN", ["tunis", "djerba"])
+
+
+def test_fill_italy_with_several_cities() -> None:
+    out = fill(
+        "a hotel in Italy from December 10 to December 12",
+        sub="hotel_search",
+        date_start="December 10",
+        date_end="December 12",
+    )
+    assert out.destination_source == "country_fill"
+    assert [c.id for c in out.city_choice["destination"].cities] == ["rome", "milan"]
+    assert out.date_start == date(2026, 12, 10)  # the rest of the request is unchanged
+
+
+def test_fill_a_country_with_one_catalog_city_uses_it() -> None:
+    catalog = load_catalog()
+    one_city = catalog.model_copy(
+        update={"cities": {k: v for k, v in catalog.cities.items() if k != "djerba"}}
+    )
+    lookups = Lookups(build_cities(one_city), get_lookups()._cur)
+    out = fill("météo en Tunisie", lang="fr", lookups=lookups)
+    assert out.destination is not None and out.destination.id == "tunis"
+    assert out.from_country == {"destination": "TN"}
+    assert out.destination_source == "country_fill" and not out.city_choice
+
+
+def test_fill_a_country_outside_the_catalog_is_unsupported() -> None:
+    out = fill("what's the weather like in Norway", lang="en")
+    assert out.unsupported == {"destination": "Norway"}
+    assert out.has("destination") and out.destination_source == "country_fill"
+    ar = fill("الطقس في السعودية", lang="ar")
+    assert ar.unsupported == {"destination": "السعودية"}
+
+
+def test_no_fill_after_an_origin_word() -> None:
+    # the user's example: تونس (Tunis / Tunisia) after من, then a city
+    assert fill("من تونس إلى روما", lang="ar").destination_source is None
+    for text, lang in [
+        ("أريد السفر من المغرب", "ar"),
+        ("I am flying from Italy", "en"),
+        ("je pars depuis la France", "fr"),
+        ("je rentre d'Italie", "fr"),
+    ]:
+        out = fill(text, lang=lang)  # type: ignore[arg-type]
+        assert out.destination_source is None and not out.city_choice, text
+        assert out.destination is None and not out.unsupported
+
+
+def test_no_fill_with_two_countries_or_a_model_destination() -> None:
+    two = fill("weather in Italy or Spain")
+    assert two.destination_source is None and not two.city_choice
+    given = fill("weather in Rome, Italy", destination="Rome")
+    assert given.destination_source == "model"
+    assert given.destination is not None and given.destination.id == "rome"
+
+
+def test_no_fill_when_the_request_does_not_need_a_destination() -> None:
+    out = fill("convert euros to dollars for Italy", sub="currency_exchange")
+    assert out.destination is None and out.destination_source is None
+
+
+def test_currency_words_are_not_countries() -> None:
+    assert get_lookups().find_country_mentions("100 francs in euros") == []
+    assert [m.id for m in get_lookups().find_country_mentions("hotel in itlay")] == ["IT"]
 
 
 def test_currencies_by_field() -> None:

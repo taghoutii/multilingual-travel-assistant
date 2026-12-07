@@ -31,11 +31,12 @@ class StageTrace(BaseModel):
 
 
 class TurnResponse(BaseModel):
-    """What one turn returns (also the body of /chat later)."""
+    """What one turn returns (the API's /chat body is built from it)."""
 
     model_config = ConfigDict(extra="forbid")
 
     answer: str
+    language: Literal["fr", "en", "ar"] | None = None  # the reply language
     trace: list[StageTrace] = Field(default_factory=list)
 
 

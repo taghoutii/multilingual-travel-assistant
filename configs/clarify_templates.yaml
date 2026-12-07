@@ -1,6 +1,7 @@
 # Clarification questions (stage 5) and fixed replies, in the user's language.
 # clarify.<lang>.ask: one line per incomplete request, with {task} and {slots}; `sep` joins slot
 # labels and `and` joins the last two. slot_overrides: labels that depend on the subcategory.
+# which_city: a country with several catalog cities ({country}; {cities} joined with `or`).
 # Every required slot of taxonomy.yaml needs a label (checked by pipeline/templates.py).
 
 clarify:
@@ -8,6 +9,8 @@ clarify:
     ask: "To {task}, could you tell me {slots}?"
     sep: ", "
     and: " and "
+    or: " or "
+    which_city: "Which city in {country} do you mean: {cities}?"
     tasks:
       flight_search: "search for flights"
       hotel_search: "find a hotel"
@@ -33,6 +36,8 @@ clarify:
     ask: "Pour {task}, pourriez-vous m'indiquer {slots} ?"
     sep: ", "
     and: " et "
+    or: " ou "
+    which_city: "Quelle ville souhaitez-vous ({country}) : {cities} ?"
     tasks:
       flight_search: "rechercher des vols"
       hotel_search: "trouver un hôtel"
@@ -58,6 +63,8 @@ clarify:
     ask: "لكي {task}، يُرجى تحديد {slots}."
     sep: "، "
     and: " و"
+    or: " أو "
+    which_city: "أي مدينة تقصد في {country}: {cities}؟"
     tasks:
       flight_search: "أبحث لك عن رحلات جوية"
       hotel_search: "أجد لك فندقًا"

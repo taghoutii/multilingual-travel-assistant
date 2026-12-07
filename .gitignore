@@ -33,3 +33,6 @@ dist/
 Thumbs.db
 .vscode/
 .idea/
+
+# Local turn log (serving)
+logs/

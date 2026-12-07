@@ -152,3 +152,13 @@ def test_dates_conflict_asks_for_both_dates_even_when_the_end_is_optional() -> N
     )
     ds.carry_over(flight, SessionState(), TAX)
     assert ds.missing_slots(flight, TAX) == ["date_start", "date_end"]
+
+
+def test_a_country_named_now_is_asked_not_replaced_by_a_remembered_city() -> None:
+    state = remembered(norm("weather", destination="Rome"))
+    weather = norm("weather", destination="Japan")  # several catalog cities: a choice
+    ds.carry_over(weather, state, TAX)
+    assert weather.destination is None and "destination" not in weather.carried_over
+    assert ds.missing_slots(weather, TAX) == ["destination"]
+    slots, _ = ds.remembered_slots([weather])
+    assert "city_choice" not in slots and "destination" not in slots
