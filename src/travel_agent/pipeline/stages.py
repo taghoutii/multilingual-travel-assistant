@@ -187,6 +187,8 @@ def _summary(req: NormalizedRequest) -> dict[str, Any]:
     data = req.model_dump(mode="json", exclude_none=True, exclude={"raw"})
     if not req.dates_conflict:
         data.pop("dates_conflict")
+    if not req.date_start_from_end:
+        data.pop("date_start_from_end")
     for name in ("origin", "destination"):
         place = getattr(req, name)
         if place is not None:

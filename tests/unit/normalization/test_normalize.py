@@ -208,3 +208,122 @@ def test_duration_waits_for_its_start_date() -> None:
     out.date_start = date(2026, 12, 20)
     out.sync_end()
     assert out.date_end == date(2026, 12, 23)
+
+
+# ---- bare start day completed from the end date (demo fix for model A) ----------------------
+
+
+def test_bare_start_day_takes_the_month_of_the_end_date() -> None:
+    out = norm(
+        "flight_search",
+        "fr",
+        origin="Paris",
+        destination="Marrakech",
+        date_start="12",
+        date_end="19 avril",
+    )
+    assert (out.date_start, out.date_end) == (date(2027, 4, 12), date(2027, 4, 19))
+    assert out.date_start_from_end and not out.unparsed and not out.dates_conflict
+
+
+def test_bare_start_day_in_arabic_digits() -> None:
+    out = norm(
+        "hotel_search", "ar", destination="الدار البيضاء", date_start="١٠", date_end="١٤ يناير"
+    )
+    assert (out.date_start, out.date_end) == (date(2027, 1, 10), date(2027, 1, 14))
+
+
+def test_bare_start_day_already_past_moves_both_dates_to_next_year() -> None:
+    # today = 1 December 2026; "15" (end 28 December) is still ahead, so this year.
+    out = norm("hotel_search", "fr", destination="Rome", date_start="15", date_end="28 décembre")
+    assert (out.date_start, out.date_end) == (date(2026, 12, 15), date(2026, 12, 28))
+    # from 20 December, "15" of December is past: next year, and the end follows it.
+    request = Request.model_validate(
+        {
+            "subcategory": "hotel_search",
+            "entities": Entities(destination="Rome", date_start="15", date_end="28 décembre"),
+        }
+    )
+    late = normalize_request(request, "fr", date(2026, 12, 20), get_lookups())
+    assert (late.date_start, late.date_end) == (date(2027, 12, 15), date(2027, 12, 28))
+    assert not late.dates_conflict
+
+
+def test_bare_start_day_is_left_alone_without_a_month_in_the_end_date() -> None:
+    out = norm("hotel_search", "fr", destination="Rome", date_start="12", date_end="3 nuits")
+    assert not out.date_start_from_end
+    out = norm(
+        "flight_search",
+        "fr",
+        origin="Paris",
+        destination="Rome",
+        date_start="12 mai",
+        date_end="19 mai",
+    )
+    assert not out.date_start_from_end and out.date_start == date(2027, 5, 12)
+
+
+# ---- slots shared between the requests of one message ---------------------------------------
+
+
+def query(*requests: tuple[str, dict[str, Any]], lang: Lang = "en") -> list[NormalizedRequest]:
+    parsed = [Request.model_validate({"subcategory": s, "entities": e}) for s, e in requests]
+    return normalize_query(parsed, lang, TODAY, get_lookups())
+
+
+def test_hotel_takes_start_date_and_travelers_from_the_flight() -> None:
+    flight, hotel = query(
+        (
+            "flight_search",
+            {"origin": "Paris", "destination": "Rome", "date_start": "Dec 20", "travelers": 2},
+        ),
+        ("hotel_search", {"destination": "Rome", "date_end": "3 nights"}),
+    )
+    assert (hotel.date_start, hotel.date_end, hotel.travelers) == (
+        date(2026, 12, 20),
+        date(2026, 12, 23),
+        2,
+    )
+    assert hotel.shared_slots == ["date_start", "travelers"]
+    assert flight.shared_slots == []
+
+
+def test_shared_slots_never_override_and_skip_other_destinations() -> None:
+    _, hotel = query(
+        (
+            "flight_search",
+            {"origin": "Paris", "destination": "Rome", "date_start": "Dec 20", "travelers": 2},
+        ),
+        (
+            "hotel_search",
+            {"destination": "Rome", "date_start": "Dec 21", "date_end": "Dec 24", "travelers": 3},
+        ),
+    )
+    assert (hotel.date_start, hotel.travelers, hotel.shared_slots) == (date(2026, 12, 21), 3, [])
+    _, hotel = query(
+        (
+            "flight_search",
+            {"origin": "Paris", "destination": "Rome", "date_start": "Dec 20", "travelers": 2},
+        ),
+        ("hotel_search", {"destination": "Madrid", "date_end": "3 nights"}),
+    )
+    assert hotel.date_start is None and hotel.travelers is None and hotel.shared_slots == []
+
+
+def test_unparsed_value_is_not_replaced_by_a_shared_one() -> None:
+    _, hotel = query(
+        ("flight_search", {"origin": "Paris", "destination": "Rome", "date_start": "Dec 20"}),
+        (
+            "hotel_search",
+            {"destination": "Rome", "date_start": "quand il fera beau", "date_end": "Dec 24"},
+        ),
+    )
+    assert hotel.date_start is None and "date_start" in hotel.unparsed
+
+
+def test_weather_does_not_take_the_trip_date() -> None:
+    _, weather = query(
+        ("flight_search", {"origin": "Paris", "destination": "Rome", "date_start": "Dec 20"}),
+        ("weather", {"destination": "Rome"}),
+    )
+    assert weather.date_start is None and weather.shared_slots == []

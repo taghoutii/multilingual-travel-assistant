@@ -14,8 +14,16 @@ The Phase 1 building blocks are chained per field (lookup table chosen by entity
   date changes (`sync_end`), including after a start date is carried over from an earlier turn.
   An explicit end date earlier than the start date is a conflict: both dates are treated as
   unparsed and the user is asked for them again (`dates_conflict`). A flight may return on its
-  departure day; for a hotel, a check-out on the check-in day is also a conflict;
-- travelers / amounts are copied.
+  departure day; for a hotel, a check-out on the check-in day is also a conflict.
+  A bare day as start date ("12" in "du 12 au 19 avril", written by model A against the labeling
+  rule) takes the month and year of an end date that names a month; a start already past rolls
+  over to the next year, and the end date is read after it (`date_start_from_end`);
+- travelers / amounts are copied;
+- shared slots: a flight or hotel request missing `date_start` or `travelers` takes the value of
+  the other trip request of the same message, when neither names a different destination
+  ("a flight to Rome on Dec 20 for 2 and a hotel there" -> the hotel gets both); recorded in
+  `shared_slots`. Weather and the other requests never take a trip date.
+  Applied before taxonomy defaults, so a shared `travelers` wins over the default 1.
 A date or currency that does not normalize goes to `unparsed` and counts as missing, so the user
 is asked for it again. Slot defaults (taxonomy.yaml) are applied later by the dialogue state.
 """
@@ -30,7 +38,13 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from travel_agent.core.schemas import Entities, Request, Subcategory
 from travel_agent.core.taxonomy import Taxonomy, get_taxonomy
-from travel_agent.normalization.dates import Lang, parse_date, parse_duration_days
+from travel_agent.normalization.date_lexicon import MONTHS_EN
+from travel_agent.normalization.dates import (
+    Lang,
+    canonical_tokens,
+    parse_date,
+    parse_duration_days,
+)
 from travel_agent.normalization.lookups import CountryMention, Lookups, PlaceKind
 from travel_agent.normalization.text_norm import fold
 
@@ -98,6 +112,8 @@ class NormalizedRequest(BaseModel):
     city_choice: dict[str, CityChoice] = Field(default_factory=dict)  # field -> cities to pick
     from_country: dict[str, str] = Field(default_factory=dict)  # field -> country of its only city
     destination_source: DestinationSource | None = None
+    date_start_from_end: bool = False  # a bare start day took its month from date_end
+    shared_slots: list[str] = Field(default_factory=list)  # slots filled from another request
 
     def value(self, slot: str) -> Any:
         return getattr(self, slot)
@@ -262,10 +278,43 @@ def _next_year(day: date) -> date | None:
         return None
 
 
+def bare_day(span: str) -> int | None:
+    """12 for "12", "le 12", "the 12th", "١٢"; None when the span says anything more."""
+    tokens = canonical_tokens(span)
+    if len(tokens) == 1 and tokens[0].isdigit() and 1 <= int(tokens[0]) <= 31:
+        return int(tokens[0])
+    return None
+
+
+def start_from_end_month(start_span: str, end_span: str, lang: Lang, today: date) -> date | None:
+    """A bare start day completed with the month (and year) of an end date naming a month:
+    ("12", "19 avril") -> 12 April. A start already past moves to the next year."""
+    day = bare_day(start_span)
+    if day is None or not set(canonical_tokens(end_span)) & set(MONTHS_EN):
+        return None
+    end = parse_date(end_span, lang, today)
+    if end is None:
+        return None
+    try:
+        start = end.replace(day=day)
+    except ValueError:  # 31 in a 30-day month
+        return None
+    return start if start >= today else _next_year(start)
+
+
 def normalize_dates(out: NormalizedRequest, lang: Lang, today: date) -> None:
     ent = out.raw
     if ent.date_start:
-        out.date_start = parse_date(ent.date_start, lang, today)
+        completed = (
+            start_from_end_month(ent.date_start, ent.date_end, lang, today)
+            if ent.date_end
+            else None
+        )
+        if completed is not None:
+            out.date_start = completed
+            out.date_start_from_end = True
+        else:
+            out.date_start = parse_date(ent.date_start, lang, today)
         if out.date_start is None:
             out.unparsed["date_start"] = ent.date_start
     if ent.date_end:
@@ -277,7 +326,7 @@ def normalize_dates(out: NormalizedRequest, lang: Lang, today: date) -> None:
             out.date_end = parse_date(ent.date_end, lang, today, base=start or today)
             if out.date_end is None:
                 out.unparsed["date_end"] = ent.date_end
-            elif start is not None:
+            elif start is not None and not out.date_start_from_end:
                 # Read after the start date, "December 4" (start December 10) rolls over to next
                 # year; read from today it lands before the start: the user wrote an end date
                 # earlier than the start date. Relative ends ("dimanche") do not roll over.
@@ -301,9 +350,47 @@ def normalize_query(
     taxonomy: Taxonomy | None = None,
 ) -> list[NormalizedRequest]:
     """Normalize every request; with the message `text`, also apply the country fill."""
+    tax = taxonomy or get_taxonomy()
     out = [normalize_request(r, lang, today, lookups) for r in requests]
     if text is not None:
-        tax = taxonomy or get_taxonomy()
         for req in out:
             fill_destination(req, lookups, text, lang, tax)
+    share_slots(out, tax)
     return out
+
+
+SHARED_SLOTS = ("date_start", "travelers")
+# Only the trip requests share: "the weather in Rome" next to a flight on Dec 20 asks about now,
+# and a forecast date beyond five days would make it "unavailable".
+SHARING_SUBCATEGORIES = frozenset({"flight_search", "hotel_search"})
+
+
+def _place_key(req: NormalizedRequest) -> str | None:
+    if req.destination is not None:
+        return f"{req.destination.kind}:{req.destination.id}"
+    if "destination" in req.unsupported:
+        return "unsupported:" + fold(req.unsupported["destination"])
+    return None
+
+
+def share_slots(requests: list[NormalizedRequest], taxonomy: Taxonomy) -> None:
+    """Fill a missing date_start / travelers from another request of the same message (module
+    docstring). Only absent values are filled: a value model A wrote but that did not normalize
+    stays missing, so the user is asked for it."""
+    trip = [r for r in requests if str(r.subcategory) in SHARING_SUBCATEGORIES]
+    for req in trip:
+        spec = taxonomy.subcategories[str(req.subcategory)]
+        for slot in SHARED_SLOTS:
+            if slot not in spec.slots or getattr(req.raw, slot) is not None:
+                continue
+            for other in trip:
+                if other is req or other.value(slot) is None:
+                    continue
+                mine, theirs = _place_key(req), _place_key(other)
+                if mine is not None and theirs is not None and mine != theirs:
+                    continue
+                setattr(req, slot, other.value(slot))
+                req.shared_slots.append(slot)
+                if slot == "date_start":
+                    req.sync_end()  # a duration end date follows the shared start date
+                break

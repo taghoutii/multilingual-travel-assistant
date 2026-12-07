@@ -97,7 +97,6 @@ understanding:
   constrained_decoding: true    # JSON-schema constrained generation for local Qwen; off = debugging only
   adapter: pinatcha/travel-agent-qwen3-lora   # private Hugging Face repo (HF_TOKEN in .env)
   adapter_revision: 6eaafc169e5646d4d941454ee6c7dfb9cbc5c29b
-  xlmr_model: null              # Hugging Face repo or local dir of the fine-tuned XLM-R (benchmark only)
   api_reasoning_effort: low     # gpt-oss reasoning effort: low | medium | high (benchmark: low)
   retries: 1                    # production: retry once with the validation error appended
   fallback_role: understanding_api   # production: model role used after a failed retry

@@ -15,7 +15,8 @@ Resume: run the same command again; ids already written are skipped. The run ref
 if the identity changed (delete the file to restart). gpt_oss also writes every API call to
 outputs/api_calls/<contender>_<data>.jsonl; when the provider's daily limit is reached the run
 stops cleanly (exit code 3) and is resumed the next day with the same command.
---base-model / --tokenizer-model / --adapter / --xlmr-model override settings.yaml (smoke tests).
+--base-model / --tokenizer-model / --adapter override settings.yaml (smoke tests); --xlmr-model
+names the fine-tuned XLM-R (Hugging Face repo or local dir), required for that contender.
 """
 
 from __future__ import annotations
@@ -124,9 +125,9 @@ def build(args: argparse.Namespace, run: str) -> tuple[Understander, dict[str, A
         }
     from travel_agent.understanding.xlmr import XlmrUnderstander
 
-    model_dir = args.xlmr_model or cfg.xlmr_model
+    model_dir = args.xlmr_model
     if not model_dir:
-        raise SystemExit("set understanding.xlmr_model or pass --xlmr-model")
+        raise SystemExit("--xlmr-model is required for the xlmr contender")
     xlmr = XlmrUnderstander.load(model_dir, args.device)
     return xlmr, {
         "provider": "local (transformers)",
@@ -164,7 +165,7 @@ def main() -> int:
     parser.add_argument("--revision")
     parser.add_argument("--tokenizer-model")
     parser.add_argument("--adapter")
-    parser.add_argument("--xlmr-model")
+    parser.add_argument("--xlmr-model", help="fine-tuned XLM-R: Hugging Face repo or local dir")
     parser.add_argument("--device")
     args = parser.parse_args()
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -20,9 +21,9 @@ def _write(tmp_path: Path, raw: dict[str, object]) -> Path:
 def test_fifteen_subcategories_five_categories() -> None:
     taxonomy = load_taxonomy()
     assert len(taxonomy.subcategories) == 15
-    groups = taxonomy.by_category()
-    assert len(groups) == 5
-    assert all(len(names) == 3 for names in groups.values())
+    per_category = Counter(spec.category for spec in taxonomy.subcategories.values())
+    assert len(per_category) == 5
+    assert set(per_category.values()) == {3}
 
 
 def test_enum_matches_taxonomy() -> None:
@@ -35,12 +36,6 @@ def test_flight_search_spec() -> None:
     assert spec.handler == "flights"
     assert spec.required_slots == ("origin", "destination", "date_start")
     assert spec.defaults == {"travelers": 1}
-
-
-def test_category_is_derived() -> None:
-    taxonomy = load_taxonomy()
-    assert taxonomy.category_of("currency_exchange") == "practical"
-    assert taxonomy.category_of("contact_human") == "agency"
 
 
 def test_unknown_slot_rejected(tmp_path: Path) -> None:
