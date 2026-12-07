@@ -42,6 +42,7 @@ class City(_Frozen):
 class Catalog(_Frozen):
     countries: dict[str, Country]
     cities: dict[str, City]
+    other_countries: dict[str, Country] = Field(default_factory=dict)  # outside the catalog
 
     @model_validator(mode="after")
     def _check(self) -> Catalog:
@@ -60,6 +61,9 @@ class Catalog(_Frozen):
         unused = set(self.countries) - {c.country for c in self.cities.values()}
         if unused:
             raise ValueError(f"countries without cities: {sorted(unused)}")
+        both = set(self.countries) & set(self.other_countries)
+        if both:
+            raise ValueError(f"countries both in and outside the catalog: {sorted(both)}")
         return self
 
     def cities_in(self, country: str) -> list[str]:

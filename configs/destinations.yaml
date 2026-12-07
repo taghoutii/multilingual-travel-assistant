@@ -22,6 +22,52 @@ countries:
   TH: {names: {fr: Thaïlande, en: Thailand, ar: تايلاند}}
   TN: {names: {fr: Tunisie, en: Tunisia, ar: تونس}}
 
+# Countries outside the catalog (no city covered). Names only: they are recognized in messages
+# so that a request about them gets the polite "destination not supported" reply.
+other_countries:
+  DZ: {names: {fr: Algérie, en: Algeria, ar: الجزائر}}
+  LY: {names: {fr: Libye, en: Libya, ar: ليبيا}}
+  MR: {names: {fr: Mauritanie, en: Mauritania, ar: موريتانيا}}
+  SD: {names: {fr: Soudan, en: Sudan, ar: السودان}}
+  SA: {names: {fr: Arabie saoudite, en: Saudi Arabia, ar: السعودية}}
+  QA: {names: {fr: Qatar, en: Qatar, ar: قطر}}
+  KW: {names: {fr: Koweït, en: Kuwait, ar: الكويت}}
+  BH: {names: {fr: Bahreïn, en: Bahrain, ar: البحرين}}
+  LB: {names: {fr: Liban, en: Lebanon, ar: لبنان}}
+  SY: {names: {fr: Syrie, en: Syria, ar: سوريا}}
+  IQ: {names: {fr: Irak, en: Iraq, ar: العراق}}
+  BE: {names: {fr: Belgique, en: Belgium, ar: بلجيكا}}
+  CH: {names: {fr: Suisse, en: Switzerland, ar: سويسرا}}
+  NL: {names: {fr: Pays-Bas, en: Netherlands, ar: هولندا}}
+  GR: {names: {fr: Grèce, en: Greece, ar: اليونان}}
+  AT: {names: {fr: Autriche, en: Austria, ar: النمسا}}
+  IE: {names: {fr: Irlande, en: Ireland, ar: أيرلندا}}
+  "NO": {names: {fr: Norvège, en: Norway, ar: النرويج}}
+  SE: {names: {fr: Suède, en: Sweden, ar: السويد}}
+  DK: {names: {fr: Danemark, en: Denmark, ar: الدنمارك}}
+  FI: {names: {fr: Finlande, en: Finland, ar: فنلندا}}
+  PL: {names: {fr: Pologne, en: Poland, ar: بولندا}}
+  CZ: {names: {fr: République tchèque, en: Czech Republic, ar: التشيك}}
+  HU: {names: {fr: Hongrie, en: Hungary, ar: المجر}}
+  HR: {names: {fr: Croatie, en: Croatia, ar: كرواتيا}}
+  RU: {names: {fr: Russie, en: Russia, ar: روسيا}}
+  CN: {names: {fr: Chine, en: China, ar: الصين}}
+  IN: {names: {fr: Inde, en: India, ar: الهند}}
+  ID: {names: {fr: Indonésie, en: Indonesia, ar: إندونيسيا}}
+  MY: {names: {fr: Malaisie, en: Malaysia, ar: ماليزيا}}
+  SG: {names: {fr: Singapour, en: Singapore, ar: سنغافورة}}
+  VN: {names: {fr: Viêt Nam, en: Vietnam, ar: فيتنام}}
+  KR: {names: {fr: Corée du Sud, en: South Korea, ar: كوريا الجنوبية}}
+  AU: {names: {fr: Australie, en: Australia, ar: أستراليا}}
+  NZ: {names: {fr: Nouvelle-Zélande, en: New Zealand, ar: نيوزيلندا}}
+  BR: {names: {fr: Brésil, en: Brazil, ar: البرازيل}}
+  MX: {names: {fr: Mexique, en: Mexico, ar: المكسيك}}
+  AR: {names: {fr: Argentine, en: Argentina, ar: الأرجنتين}}
+  ZA: {names: {fr: Afrique du Sud, en: South Africa, ar: جنوب أفريقيا}}
+  KE: {names: {fr: Kenya, en: Kenya, ar: كينيا}}
+  SN: {names: {fr: Sénégal, en: Senegal, ar: السنغال}}
+  MV: {names: {fr: Maldives, en: Maldives, ar: المالديف}}
+
 cities:
   paris:       {names: {fr: Paris, en: Paris, ar: باريس}, iata: CDG, country: FR, currency: EUR, lat: 48.8566, lon: 2.3522}
   nice:        {names: {fr: Nice, en: Nice, ar: نيس}, iata: NCE, country: FR, currency: EUR, lat: 43.7102, lon: 7.2620}

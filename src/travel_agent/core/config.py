@@ -90,6 +90,18 @@ class UnderstandingSettings(_Frozen):
     fallback_role: str | None = None
 
 
+class TurnLogSettings(_Frozen):
+    enabled: bool = False
+    path: str = "logs/turns.jsonl"  # relative to the project root
+
+
+class ServingSettings(_Frozen):
+    stage_timeout_s: float | None = Field(default=None, gt=0)  # None = no per-stage timeout
+    session_idle_minutes: float = Field(default=60, gt=0)
+    max_sessions: int = Field(default=1000, ge=1)
+    turn_log: TurnLogSettings = TurnLogSettings()
+
+
 CALL_TYPES = ("understanding", "generation", "llm_knowledge")
 
 
@@ -109,6 +121,7 @@ class Settings(_Frozen):
     embeddings_model: str
     language_id: LanguageIdSettings
     scope_gate: ScopeGateSettings
+    serving: ServingSettings = ServingSettings()
 
     @model_validator(mode="after")
     def _check_models(self) -> Settings:

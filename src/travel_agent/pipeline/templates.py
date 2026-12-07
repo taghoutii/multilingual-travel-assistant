@@ -24,6 +24,8 @@ class ClarifyLang(_Frozen):
     ask: str = Field(min_length=1)
     sep: str
     and_: str = Field(alias="and")
+    or_: str = Field(alias="or")
+    which_city: str = Field(min_length=1)  # {country} and {cities}
     tasks: dict[str, str]
     slots: dict[str, str]
     slot_overrides: dict[str, dict[str, str]] = Field(default_factory=dict)
@@ -31,10 +33,10 @@ class ClarifyLang(_Frozen):
     def label(self, subcategory: str, slot: str) -> str:
         return self.slot_overrides.get(subcategory, {}).get(slot) or self.slots[slot]
 
-    def join(self, labels: Sequence[str]) -> str:
+    def join(self, labels: Sequence[str], last: str | None = None) -> str:
         if len(labels) <= 1:
             return "".join(labels)
-        return self.sep.join(labels[:-1]) + self.and_ + labels[-1]
+        return self.sep.join(labels[:-1]) + (self.and_ if last is None else last) + labels[-1]
 
 
 class ClarifyTemplates(_Frozen):
@@ -71,6 +73,11 @@ class ClarifyTemplates(_Frozen):
             for sub, slots in items
         ]
         return "\n".join(lines)
+
+    def which_city(self, lang: Lang, country: str, cities: Sequence[str]) -> str:
+        """'Which city in Italy do you mean: Rome or Milan?' (names in the user's language)."""
+        t = self.clarify[lang]
+        return t.which_city.format(country=country, cities=t.join(cities, last=t.or_))
 
 
 def load_templates(path: Path = TEMPLATES_PATH) -> ClarifyTemplates:

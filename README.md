@@ -43,6 +43,16 @@ uv run python scripts/eval/predict_understanding.py --contender gpt_oss --data <
 
 LoRA and XLM-R training and the local predictions run in the Kaggle notebooks (`notebooks/`, T4 GPU).
 
+Run the web demo (FastAPI + Gradio chat, real API calls), then open http://127.0.0.1:8000/ui:
+
+```bash
+uv run --group ml uvicorn travel_agent.serving.api:app --port 8000
+```
+
+`POST /chat` takes `{"session_id", "message"}` and returns `{"reply", "language", "trace"}`;
+`GET /health` reports the model A backend. Turns are logged to `logs/turns.jsonl` (switch:
+`serving.turn_log` in `configs/settings.yaml`).
+
 Chat with the pipeline in the terminal, with the per-stage trace (real API calls):
 
 ```bash

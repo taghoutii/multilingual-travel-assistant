@@ -18,9 +18,19 @@ PROMPT_PATH = PROJECT_ROOT / "prompts" / "llm_knowledge.md"
 NOTE = "general knowledge, verify locally"
 
 
+TOPIC_LINE = '- for "'  # prompt lines with per-topic instructions: - for "<topic>": ...
+
+
 def knowledge_prompt(topic: str, destination: str) -> str:
+    """The prompt for one topic: only that topic's instruction line is kept, so the facts are
+    not mixed with the other topic (food facts listing sights)."""
     text = PROMPT_PATH.read_text("utf-8")
-    return text.replace("{{topic}}", topic).replace("{{destination}}", destination)
+    own = f'{TOPIC_LINE}{topic}":'
+    lines = text.splitlines(keepends=True)
+    kept = [ln for ln in lines if not ln.startswith(TOPIC_LINE) or ln.startswith(own)]
+    if sum(ln.startswith(own) for ln in kept) != 1:
+        raise ValueError(f"{PROMPT_PATH.name}: no instruction line for topic {topic!r}")
+    return "".join(kept).replace("{{topic}}", topic).replace("{{destination}}", destination)
 
 
 def reasoning_extra() -> dict[str, Any] | None:

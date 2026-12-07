@@ -499,6 +499,368 @@
       }
     }
   },
+  "other_countries": {
+    "AR": {
+      "names": {
+        "fr": "Argentine",
+        "en": "Argentina",
+        "ar": "الأرجنتين"
+      }
+    },
+    "AT": {
+      "names": {
+        "fr": "Autriche",
+        "en": "Austria",
+        "ar": "النمسا"
+      }
+    },
+    "AU": {
+      "names": {
+        "fr": "Australie",
+        "en": "Australia",
+        "ar": "أستراليا"
+      }
+    },
+    "BE": {
+      "names": {
+        "fr": "Belgique",
+        "en": "Belgium",
+        "ar": "بلجيكا"
+      }
+    },
+    "BH": {
+      "names": {
+        "fr": "Bahreïn",
+        "en": "Bahrain",
+        "ar": "البحرين"
+      }
+    },
+    "BR": {
+      "names": {
+        "fr": "Brésil",
+        "en": "Brazil",
+        "ar": "البرازيل"
+      }
+    },
+    "CH": {
+      "names": {
+        "fr": "Suisse",
+        "en": "Switzerland",
+        "ar": "سويسرا"
+      }
+    },
+    "CN": {
+      "names": {
+        "fr": "Chine",
+        "en": "China",
+        "ar": "الصين"
+      }
+    },
+    "CZ": {
+      "names": {
+        "fr": "République tchèque",
+        "en": "Czech Republic",
+        "ar": "التشيك"
+      }
+    },
+    "DK": {
+      "names": {
+        "fr": "Danemark",
+        "en": "Denmark",
+        "ar": "الدنمارك"
+      }
+    },
+    "DZ": {
+      "names": {
+        "fr": "Algérie",
+        "en": "Algeria",
+        "ar": "الجزائر"
+      }
+    },
+    "FI": {
+      "names": {
+        "fr": "Finlande",
+        "en": "Finland",
+        "ar": "فنلندا"
+      }
+    },
+    "GR": {
+      "names": {
+        "fr": "Grèce",
+        "en": "Greece",
+        "ar": "اليونان"
+      }
+    },
+    "HR": {
+      "names": {
+        "fr": "Croatie",
+        "en": "Croatia",
+        "ar": "كرواتيا"
+      }
+    },
+    "HU": {
+      "names": {
+        "fr": "Hongrie",
+        "en": "Hungary",
+        "ar": "المجر"
+      }
+    },
+    "ID": {
+      "names": {
+        "fr": "Indonésie",
+        "en": "Indonesia",
+        "ar": "إندونيسيا"
+      }
+    },
+    "IE": {
+      "names": {
+        "fr": "Irlande",
+        "en": "Ireland",
+        "ar": "أيرلندا"
+      }
+    },
+    "IN": {
+      "names": {
+        "fr": "Inde",
+        "en": "India",
+        "ar": "الهند"
+      }
+    },
+    "IQ": {
+      "names": {
+        "fr": "Irak",
+        "en": "Iraq",
+        "ar": "العراق"
+      }
+    },
+    "KE": {
+      "names": {
+        "fr": "Kenya",
+        "en": "Kenya",
+        "ar": "كينيا"
+      }
+    },
+    "KR": {
+      "names": {
+        "fr": "Corée du Sud",
+        "en": "South Korea",
+        "ar": "كوريا الجنوبية"
+      }
+    },
+    "KW": {
+      "names": {
+        "fr": "Koweït",
+        "en": "Kuwait",
+        "ar": "الكويت"
+      }
+    },
+    "LB": {
+      "names": {
+        "fr": "Liban",
+        "en": "Lebanon",
+        "ar": "لبنان"
+      }
+    },
+    "LY": {
+      "names": {
+        "fr": "Libye",
+        "en": "Libya",
+        "ar": "ليبيا"
+      }
+    },
+    "MR": {
+      "names": {
+        "fr": "Mauritanie",
+        "en": "Mauritania",
+        "ar": "موريتانيا"
+      }
+    },
+    "MV": {
+      "names": {
+        "fr": "Maldives",
+        "en": "Maldives",
+        "ar": "المالديف"
+      }
+    },
+    "MX": {
+      "names": {
+        "fr": "Mexique",
+        "en": "Mexico",
+        "ar": "المكسيك"
+      }
+    },
+    "MY": {
+      "names": {
+        "fr": "Malaisie",
+        "en": "Malaysia",
+        "ar": "ماليزيا"
+      }
+    },
+    "NL": {
+      "names": {
+        "fr": "Pays-Bas",
+        "en": "Netherlands",
+        "ar": "هولندا"
+      }
+    },
+    "NO": {
+      "names": {
+        "fr": "Norvège",
+        "en": "Norway",
+        "ar": "النرويج"
+      }
+    },
+    "NZ": {
+      "names": {
+        "fr": "Nouvelle-Zélande",
+        "en": "New Zealand",
+        "ar": "نيوزيلندا"
+      }
+    },
+    "PL": {
+      "names": {
+        "fr": "Pologne",
+        "en": "Poland",
+        "ar": "بولندا"
+      }
+    },
+    "QA": {
+      "names": {
+        "fr": "Qatar",
+        "en": "Qatar",
+        "ar": "قطر"
+      }
+    },
+    "RU": {
+      "names": {
+        "fr": "Russie",
+        "en": "Russia",
+        "ar": "روسيا"
+      }
+    },
+    "SA": {
+      "names": {
+        "fr": "Arabie saoudite",
+        "en": "Saudi Arabia",
+        "ar": "السعودية"
+      }
+    },
+    "SD": {
+      "names": {
+        "fr": "Soudan",
+        "en": "Sudan",
+        "ar": "السودان"
+      }
+    },
+    "SE": {
+      "names": {
+        "fr": "Suède",
+        "en": "Sweden",
+        "ar": "السويد"
+      }
+    },
+    "SG": {
+      "names": {
+        "fr": "Singapour",
+        "en": "Singapore",
+        "ar": "سنغافورة"
+      }
+    },
+    "SN": {
+      "names": {
+        "fr": "Sénégal",
+        "en": "Senegal",
+        "ar": "السنغال"
+      }
+    },
+    "SY": {
+      "names": {
+        "fr": "Syrie",
+        "en": "Syria",
+        "ar": "سوريا"
+      }
+    },
+    "VN": {
+      "names": {
+        "fr": "Viêt Nam",
+        "en": "Vietnam",
+        "ar": "فيتنام"
+      }
+    },
+    "ZA": {
+      "names": {
+        "fr": "Afrique du Sud",
+        "en": "South Africa",
+        "ar": "جنوب أفريقيا"
+      }
+    }
+  },
+  "country_cities": {
+    "AE": [
+      "dubai",
+      "abu_dhabi"
+    ],
+    "CA": [
+      "montreal",
+      "toronto"
+    ],
+    "DE": [
+      "berlin",
+      "munich"
+    ],
+    "EG": [
+      "cairo",
+      "luxor"
+    ],
+    "ES": [
+      "madrid",
+      "barcelona"
+    ],
+    "FR": [
+      "paris",
+      "nice"
+    ],
+    "GB": [
+      "london",
+      "edinburgh"
+    ],
+    "IT": [
+      "rome",
+      "milan"
+    ],
+    "JO": [
+      "amman",
+      "aqaba"
+    ],
+    "JP": [
+      "tokyo",
+      "osaka"
+    ],
+    "MA": [
+      "marrakech",
+      "casablanca"
+    ],
+    "PT": [
+      "lisbon",
+      "porto"
+    ],
+    "TH": [
+      "bangkok",
+      "phuket"
+    ],
+    "TN": [
+      "tunis",
+      "djerba"
+    ],
+    "TR": [
+      "istanbul",
+      "antalya"
+    ],
+    "US": [
+      "new_york",
+      "los_angeles"
+    ]
+  },
   "aliases": {
     "city": {
       "abou dabi": "abu_dhabi",
@@ -684,6 +1046,150 @@
       "مملكه المتحده": "GB",
       "ولايات المتحده": "US",
       "يابان": "JP"
+    },
+    "other_country": {
+      "afrique du sud": "ZA",
+      "algeria": "DZ",
+      "algerie": "DZ",
+      "arabie saoudite": "SA",
+      "argentina": "AR",
+      "argentine": "AR",
+      "australia": "AU",
+      "australie": "AU",
+      "austria": "AT",
+      "autriche": "AT",
+      "bahrain": "BH",
+      "bahrein": "BH",
+      "belgique": "BE",
+      "belgium": "BE",
+      "brazil": "BR",
+      "bresil": "BR",
+      "china": "CN",
+      "chine": "CN",
+      "coree du sud": "KR",
+      "croatia": "HR",
+      "croatie": "HR",
+      "czech republic": "CZ",
+      "danemark": "DK",
+      "denmark": "DK",
+      "finland": "FI",
+      "finlande": "FI",
+      "grece": "GR",
+      "greece": "GR",
+      "hongrie": "HU",
+      "hungary": "HU",
+      "inde": "IN",
+      "india": "IN",
+      "indonesia": "ID",
+      "indonesie": "ID",
+      "irak": "IQ",
+      "iraq": "IQ",
+      "ireland": "IE",
+      "irlande": "IE",
+      "kenya": "KE",
+      "koweit": "KW",
+      "kuwait": "KW",
+      "lebanon": "LB",
+      "liban": "LB",
+      "libya": "LY",
+      "libye": "LY",
+      "malaisie": "MY",
+      "malaysia": "MY",
+      "maldives": "MV",
+      "mauritania": "MR",
+      "mauritanie": "MR",
+      "mexico": "MX",
+      "mexique": "MX",
+      "netherlands": "NL",
+      "new zealand": "NZ",
+      "norvege": "NO",
+      "norway": "NO",
+      "nouvelle zelande": "NZ",
+      "pays bas": "NL",
+      "poland": "PL",
+      "pologne": "PL",
+      "qatar": "QA",
+      "republique tcheque": "CZ",
+      "russia": "RU",
+      "russie": "RU",
+      "saudi arabia": "SA",
+      "senegal": "SN",
+      "singapore": "SG",
+      "singapour": "SG",
+      "soudan": "SD",
+      "south africa": "ZA",
+      "south korea": "KR",
+      "sudan": "SD",
+      "suede": "SE",
+      "suisse": "CH",
+      "sweden": "SE",
+      "switzerland": "CH",
+      "syria": "SY",
+      "syrie": "SY",
+      "viet nam": "VN",
+      "vietnam": "VN",
+      "ارجنتين": "AR",
+      "استراليا": "AU",
+      "الارجنتين": "AR",
+      "البحرين": "BH",
+      "البرازيل": "BR",
+      "التشيك": "CZ",
+      "الجزاير": "DZ",
+      "الدنمارك": "DK",
+      "السعوديه": "SA",
+      "السنغال": "SN",
+      "السودان": "SD",
+      "السويد": "SE",
+      "الصين": "CN",
+      "العراق": "IQ",
+      "الكويت": "KW",
+      "المالديف": "MV",
+      "المجر": "HU",
+      "المكسيك": "MX",
+      "النرويج": "NO",
+      "النمسا": "AT",
+      "الهند": "IN",
+      "اليونان": "GR",
+      "اندونيسيا": "ID",
+      "ايرلندا": "IE",
+      "بحرين": "BH",
+      "برازيل": "BR",
+      "بلجيكا": "BE",
+      "بولندا": "PL",
+      "تشيك": "CZ",
+      "جزاير": "DZ",
+      "جنوب افريقيا": "ZA",
+      "دنمارك": "DK",
+      "روسيا": "RU",
+      "سعوديه": "SA",
+      "سنغافوره": "SG",
+      "سنغال": "SN",
+      "سودان": "SD",
+      "سوريا": "SY",
+      "سويد": "SE",
+      "سويسرا": "CH",
+      "صين": "CN",
+      "عراق": "IQ",
+      "فنلندا": "FI",
+      "فيتنام": "VN",
+      "قطر": "QA",
+      "كرواتيا": "HR",
+      "كوريا الجنوبيه": "KR",
+      "كويت": "KW",
+      "كينيا": "KE",
+      "لبنان": "LB",
+      "ليبيا": "LY",
+      "مالديف": "MV",
+      "ماليزيا": "MY",
+      "مجر": "HU",
+      "مكسيك": "MX",
+      "موريتانيا": "MR",
+      "نرويج": "NO",
+      "نمسا": "AT",
+      "نيوزيلندا": "NZ",
+      "هند": "IN",
+      "هولندا": "NL",
+      "يونان": "GR"
     }
   }
 }

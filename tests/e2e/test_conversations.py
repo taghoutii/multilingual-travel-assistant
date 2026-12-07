@@ -14,7 +14,10 @@ import pytest
 
 from tests.fakes import FakeLLM, FakeServices, make_pipeline, parsed, req, stage
 from travel_agent.core.llm_client import Message
+from travel_agent.core.schemas import HandlerResult
 from travel_agent.gate.refusals import get_refusals
+from travel_agent.handlers.base import HandlerContext, result
+from travel_agent.normalization.normalize import NormalizedRequest
 from travel_agent.pipeline.templates import get_templates
 
 OWM = "api.openweathermap.org"
@@ -248,10 +251,39 @@ async def test_near_miss_accepted_by_the_gate_gets_the_capabilities_rule() -> No
 
     call = h.llm.stage_calls("generation")[0]
     system = call["messages"][0]["content"]
-    assert "does not answer what the traveler actually asked" in system
+    assert "If the data is about a different topic than the question" in system
     for topic in get_refusals().off_topic["en"].topics:
         assert topic in system
     assert h.llm.payload()["user_message"] == text
+
+
+async def test_on_topic_data_that_partly_answers_is_used_not_refused() -> None:
+    """ "The most popular dish" with a list of typical dishes: the data is on topic, so model B
+    gets it with the partial-answer rule (not the near-miss refusal)."""
+
+    class FakeFood:
+        name = "llm_knowledge"
+
+        async def handle(self, request: NormalizedRequest, ctx: HandlerContext) -> HandlerResult:
+            assert request.destination is not None
+            facts = "- Couscous, steamed semolina.\n- Brik, a thin fried pastry with egg."
+            data = {"topic": "food", "facts": facts, "note": "general knowledge, verify locally"}
+            return result(request, "ok", data, "llm_knowledge:fake")
+
+    text = "c'est quoi le plat le plus populaire à Tunis"
+    h = make_pipeline({text: [parsed(req("food", destination="Tunis"))]})
+    h.pipeline.deps.handlers["llm_knowledge"] = FakeFood()
+    response = await h.turn(text)
+
+    payload = h.llm.payload()
+    assert payload["reply_language"] == "fr"
+    food = payload["results"][0]
+    assert (food["subcategory"], food["status"]) == ("food", "ok")
+    assert "Couscous" in food["data"]["facts"]
+    system = h.llm.stage_calls("generation")[0]["messages"][0]["content"]
+    assert "on the question's topic but only partly answers it" in system
+    assert "Do not refuse" in system
+    assert response.answer == "[generation answer]"  # model B's reply is returned as is
 
 
 # 10 -----------------------------------------------------------------------------------------
@@ -431,3 +463,59 @@ async def test_duration_follows_a_start_date_given_in_the_clarification() -> Non
     await h.turn(second)
     data = h.llm.payload()["results"][0]["data"]
     assert (data["check_in"], data["check_out"], data["nights"]) == ("2026-12-10", "2026-12-13", 3)
+
+
+# country instead of a city ------------------------------------------------------------------
+
+
+async def test_country_fill_asks_which_city_then_answers() -> None:
+    first = "météo en Italie demain"
+    h = make_pipeline(
+        {
+            first: [parsed(req("weather", date_start="demain"))],  # model A left it empty
+            f"{first}\nMilan": [parsed(req("weather", destination="Milan", date_start="demain"))],
+        }
+    )
+    ask = await h.turn(first)
+    assert ask.answer == get_templates().which_city("fr", "Italie", ["Rome", "Milan"])
+    norm = stage(ask, "normalization").details["requests"][0]
+    assert norm["destination_source"] == "country_fill"
+    assert norm["city_choice"] == {"destination": {"country": "IT", "cities": ["rome", "milan"]}}
+    assert h.services.calls_to(OWM) == []
+
+    answer = await h.turn("Milan")
+    weather = h.llm.payload()["results"][0]
+    assert (weather["subcategory"], weather["status"]) == ("weather", "ok")
+    assert weather["data"]["city"]["name"]["en"] == "Milan"
+    assert answer.answer == "[generation answer]"
+
+
+async def test_country_fill_outside_the_catalog_gets_the_unsupported_reply() -> None:
+    text = "what's the weather in Norway"
+    h = make_pipeline({text: [parsed(req("weather"))]})
+    await h.turn(text)
+    result = h.llm.payload()["results"][0]
+    assert result["status"] == "unsupported"
+    assert result["data"]["places_not_covered"] == {"destination": "Norway"}
+    assert h.services.calls_to(OWM) == []
+
+
+async def test_country_choice_next_to_an_answered_request_goes_to_model_b() -> None:
+    text = "baggage rules, and a hotel in Japan from December 10 to December 12"
+    h = make_pipeline(
+        {
+            text: [
+                parsed(
+                    req("flight_baggage"),
+                    req("hotel_search", date_start="December 10", date_end="December 12"),
+                )
+            ]
+        }
+    )
+    await h.turn(text)
+    baggage, hotel = h.llm.payload()["results"]
+    assert baggage["status"] == "ok"
+    assert hotel["status"] == "missing_slots" and hotel["missing_slots"] == ["destination"]
+    choose = hotel["data"]["choose_city"]["destination"]
+    assert choose["country"]["en"] == "Japan"
+    assert [c["en"] for c in choose["cities"]] == ["Tokyo", "Osaka"]

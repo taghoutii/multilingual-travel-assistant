@@ -19,7 +19,7 @@ from travel_agent.core.destinations import Catalog
 from travel_agent.normalization.text_norm import fold
 
 LOOKUPS_DIR = PROJECT_ROOT / "data" / "lookups"
-PlaceKind = Literal["city", "country"]
+PlaceKind = Literal["city", "country", "other_country"]  # other_country: outside the catalog
 
 FUZZY_MIN_SIMILARITY = 0.8  # normalized Damerau-Levenshtein: one edit on a 5-letter name
 FUZZY_MIN_LENGTH = 5
@@ -78,12 +78,26 @@ def build_cities(catalog: Catalog) -> dict[str, Any]:
         for alias in _aliases([*country.names.all(), *EXTRA_COUNTRY_ALIASES.get(code, [])]):
             if country_aliases.setdefault(alias, code) != code:
                 raise ValueError(f"country alias {alias!r} is ambiguous")
+    other_aliases: dict[str, str] = {}
+    for code, country in catalog.other_countries.items():
+        for alias in _aliases(list(country.names.all())):
+            if alias in city_aliases or alias in country_aliases:
+                raise ValueError(f"other-country alias {alias!r} is also a catalog name")
+            if other_aliases.setdefault(alias, code) != code:
+                raise ValueError(f"other-country alias {alias!r} is ambiguous")
     return {
         "cities": {cid: c.model_dump() for cid, c in sorted(catalog.cities.items())},
         "countries": {code: c.model_dump() for code, c in sorted(catalog.countries.items())},
+        "other_countries": {
+            code: c.model_dump() for code, c in sorted(catalog.other_countries.items())
+        },
+        "country_cities": {  # catalog order: the main city first ("rome" before "milan")
+            code: catalog.cities_in(code) for code in sorted(catalog.countries)
+        },
         "aliases": {
             "city": dict(sorted(city_aliases.items())),
             "country": dict(sorted(country_aliases.items())),
+            "other_country": dict(sorted(other_aliases.items())),
         },
     }
 
@@ -118,15 +132,36 @@ class PlaceMatch:
     similarity: float  # 1.0 = exact alias match
 
 
+@dataclass(frozen=True)
+class CountryMention:
+    """A country named in a message: tokens [start, end) of the folded text."""
+
+    kind: Literal["country", "other_country"]
+    id: str
+    start: int
+    end: int
+    similarity: float
+
+
+MAX_PLACE_WORDS = 4  # longest country name, in words ("republique tcheque", "corée du sud")
+
+
 class Lookups:
     def __init__(self, cities: dict[str, Any], currencies: dict[str, Any]) -> None:
         self.cities = cities["cities"]
         self.countries = cities["countries"]
+        self.other_countries = cities.get("other_countries", {})
+        self._country_cities: dict[str, list[str]] = cities.get("country_cities", {})
         self._aliases: dict[PlaceKind, dict[str, str]] = {
             "city": cities["aliases"]["city"],
             "country": cities["aliases"]["country"],
+            "other_country": cities["aliases"].get("other_country", {}),
         }
         self._cur = currencies
+
+    def cities_in(self, country: str) -> list[str]:
+        """Catalog city ids of a country, in catalog order."""
+        return list(self._country_cities.get(country, []))
 
     # ---- places -----------------------------------------------------------------------------
 
@@ -152,6 +187,66 @@ class Lookups:
                     if len(alias) < FUZZY_MIN_LENGTH:
                         continue
                     sim = DamerauLevenshtein.normalized_similarity(cand, alias)
+                    if sim < FUZZY_MIN_SIMILARITY:
+                        continue
+                    if best is None or sim > best.similarity:
+                        best, tie = PlaceMatch(kind, target, sim), False
+                    elif sim == best.similarity and target != best.id:
+                        tie = True
+        return None if tie else best
+
+    def find_country_mentions(self, text: str) -> list[CountryMention]:
+        """Countries named in a message (catalog or not), with the same exact-then-fuzzy matching
+        as `resolve_place`. Longest spans win; a span that is also a catalog city name ("تونس"
+        is Tunis and Tunisia) and currency words ("francs") are never read as countries."""
+        tokens = fold(text).split()
+        kinds: tuple[Literal["country", "other_country"], ...] = ("country", "other_country")
+        found: list[CountryMention] = []
+        for size in range(min(MAX_PLACE_WORDS, len(tokens)), 0, -1):
+            for start in range(len(tokens) - size + 1):
+                if tokens[start] in _LEADING_WORDS:
+                    continue
+                phrase = " ".join(tokens[start : start + size])
+                forms = [phrase]
+                if phrase[:1] in {"ب", "ل", "و"} and len(phrase) > 4:  # attached preposition
+                    forms.append(phrase[1:])
+                if any(form in self._aliases["city"] for form in forms):
+                    continue
+                if size == 1 and self.resolve_currency(phrase) is not None:
+                    continue
+                match = self._country_match(forms, kinds)
+                if match is not None:
+                    kind: Literal["country", "other_country"] = (
+                        "country" if match.kind == "country" else "other_country"
+                    )
+                    found.append(
+                        CountryMention(kind, match.id, start, start + size, match.similarity)
+                    )
+        chosen: list[CountryMention] = []
+        taken: set[int] = set()
+        for m in sorted(found, key=lambda m: (-(m.end - m.start), -m.similarity, m.start)):
+            span = set(range(m.start, m.end))
+            if not span & taken:
+                chosen.append(m)
+                taken |= span
+        return sorted(chosen, key=lambda m: m.start)
+
+    def _country_match(self, forms: list[str], kinds: tuple[PlaceKind, ...]) -> PlaceMatch | None:
+        for kind in kinds:
+            for form in forms:
+                if form in self._aliases[kind]:
+                    return PlaceMatch(kind, self._aliases[kind][form], 1.0)
+        best: PlaceMatch | None = None
+        tie = False
+        for kind in kinds:
+            for form in forms:
+                if len(form) < FUZZY_MIN_LENGTH:
+                    continue
+                words = form.count(" ")
+                for alias, target in self._aliases[kind].items():
+                    if len(alias) < FUZZY_MIN_LENGTH or alias.count(" ") != words:
+                        continue
+                    sim = DamerauLevenshtein.normalized_similarity(form, alias)
                     if sim < FUZZY_MIN_SIMILARITY:
                         continue
                     if best is None or sim > best.similarity:

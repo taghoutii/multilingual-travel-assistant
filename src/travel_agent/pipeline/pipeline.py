@@ -2,13 +2,15 @@
 
 The stage order is the `STAGES` list. Each stage gets the TurnContext and returns it updated, or
 `Stop(response)` for an early exit; the trace records every stage run with its latency, status
-and details. An unexpected exception in a stage never crashes the turn: the user gets the
+and details. An unexpected exception in a stage, or a stage running longer than
+`stage_timeout_s` (settings: serving), never crashes the turn: the user gets the
 "service unavailable" template and the trace records the error. The session (language, slot
 values, open clarification) is saved at the end of every turn.
 """
 
 from __future__ import annotations
 
+import asyncio
 import time
 import uuid
 from collections.abc import Awaitable, Callable
@@ -72,10 +74,15 @@ class Pipeline:
                 ctx.details = {}
                 start = time.perf_counter()
                 try:
-                    out = await stage(ctx, deps)
+                    out = await asyncio.wait_for(stage(ctx, deps), deps.stage_timeout_s)
                 except Exception as error:
                     latency = _ms(start)
-                    detail = {**jsonable(ctx.details), "error": f"{type(error).__name__}: {error}"}
+                    message = (
+                        f"TimeoutError: stage exceeded {deps.stage_timeout_s} s"
+                        if isinstance(error, TimeoutError)
+                        else f"{type(error).__name__}: {error}"
+                    )
+                    detail = {**jsonable(ctx.details), "error": message}
                     ctx.trace.append(
                         StageTrace(stage=name, status="error", latency_ms=latency, details=detail)
                     )
@@ -105,7 +112,7 @@ class Pipeline:
             if ctx.notice:
                 answer = f"{ctx.notice}\n\n{answer}"
             self._save_session(ctx)
-            return TurnResponse(answer=answer, trace=ctx.trace)
+            return TurnResponse(answer=answer, language=ctx.lang, trace=ctx.trace)
 
     def _save_session(self, ctx: TurnContext) -> None:
         state = ctx.session
@@ -160,6 +167,7 @@ def build_pipeline(
         http=httpx2.AsyncClient(timeout=settings.handlers.timeout_s),
         llm=LLMClient.from_settings("generation", call_log=call_log),
         understanding_info=info.as_dict(),
+        stage_timeout_s=settings.serving.stage_timeout_s,
         **extra,
     )
     return Pipeline(deps)

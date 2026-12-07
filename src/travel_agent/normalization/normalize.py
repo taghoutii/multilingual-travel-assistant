@@ -2,7 +2,12 @@
 
 The Phase 1 building blocks are chained per field (lookup table chosen by entity field):
 - origin / destination -> catalog cities (`visa_documents` also accepts catalog countries);
-  a place outside the catalog is kept in `unsupported` so the handler returns "unsupported";
+  a place outside the catalog is kept in `unsupported` so the handler returns "unsupported".
+  Elsewhere a catalog country becomes its only catalog city, or, with several, a choice the user
+  is asked to make (`city_choice`); a country outside the catalog is unsupported;
+- country fill: when a request needs a destination and model A left it empty, a country named in
+  the message is used (exactly one country named, not after an origin word such as "from", "de",
+  "depuis", "من"); recorded as `destination_source = "country_fill"`;
 - currency_from / currency_to / budget_currency -> ISO 4217 codes (a bare 3-letter code is kept);
 - date_start / date_end -> dates, with the reference date = today at runtime. `date_end` may be
   a duration: it is kept as a number of days and the end date is recomputed whenever the start
@@ -24,14 +29,21 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from travel_agent.core.schemas import Entities, Request, Subcategory
+from travel_agent.core.taxonomy import Taxonomy, get_taxonomy
 from travel_agent.normalization.dates import Lang, parse_date, parse_duration_days
-from travel_agent.normalization.lookups import Lookups, PlaceKind
+from travel_agent.normalization.lookups import CountryMention, Lookups, PlaceKind
+from travel_agent.normalization.text_norm import fold
 
 PLACE_FIELDS = ("origin", "destination")
 CURRENCY_FIELDS = ("currency_from", "currency_to", "budget_currency")
 COUNTRY_OK = frozenset({"visa_documents"})  # subcategories whose destination may be a country
 SAME_DAY_END_OK = frozenset({"flight_search"})  # a same-day return is a valid trip
 _ISO_CODE = re.compile(r"^[A-Za-z]{3}$")
+# A country right after one of these words is where the traveler comes from, not a destination
+# ("d" is the elided "de" of "d'Italie"); articles between the two are skipped.
+ORIGIN_WORDS = frozenset(fold(w) for w in ("from", "de", "d", "depuis", "من"))
+_ARTICLES = frozenset({"la", "le", "l", "les", "the"})
+DestinationSource = Literal["model", "country_fill"]
 
 
 class Place(BaseModel):
@@ -51,6 +63,15 @@ class Place(BaseModel):
     @property
     def name_en(self) -> str:
         return self.names["en"]
+
+
+class CityChoice(BaseModel):
+    """A country with several catalog cities: the user is asked which one."""
+
+    model_config = ConfigDict(frozen=True)
+
+    country: Place
+    cities: list[Place]
 
 
 class NormalizedRequest(BaseModel):
@@ -74,6 +95,9 @@ class NormalizedRequest(BaseModel):
     defaults_applied: list[str] = Field(default_factory=list)  # slots set from taxonomy defaults
     end_duration_days: int | None = None  # date_end written as a duration ("3 nights")
     dates_conflict: bool = False  # the end date was before the start date: ask for both
+    city_choice: dict[str, CityChoice] = Field(default_factory=dict)  # field -> cities to pick
+    from_country: dict[str, str] = Field(default_factory=dict)  # field -> country of its only city
+    destination_source: DestinationSource | None = None
 
     def value(self, slot: str) -> Any:
         return getattr(self, slot)
@@ -130,10 +154,66 @@ def to_place(lookups: Lookups, kind: PlaceKind, place_id: str) -> Place:
     )
 
 
-def resolve_place(lookups: Lookups, raw: str, subcategory: str) -> Place | None:
-    kinds: tuple[PlaceKind, ...] = ("city", "country") if subcategory in COUNTRY_OK else ("city",)
-    match = lookups.resolve_place(raw, kinds)
-    return None if match is None else to_place(lookups, match.kind, match.id)
+def set_place(
+    out: NormalizedRequest,
+    lookups: Lookups,
+    field: str,
+    kind: PlaceKind,
+    place_id: str,
+    raw: str,
+) -> None:
+    """Apply a matched place to a field: a city as is; a country for visas as is; elsewhere a
+    country becomes its only catalog city, or a choice among its cities; a country outside the
+    catalog is unsupported."""
+    if kind == "other_country":
+        out.unsupported[field] = raw
+        return
+    if kind == "city" or str(out.subcategory) in COUNTRY_OK:
+        setattr(out, field, to_place(lookups, kind, place_id))
+        return
+    cities = [to_place(lookups, "city", cid) for cid in lookups.cities_in(place_id)]
+    if not cities:
+        out.unsupported[field] = raw
+    elif len(cities) == 1:
+        setattr(out, field, cities[0])
+        out.from_country[field] = place_id
+    else:
+        out.city_choice[field] = CityChoice(
+            country=to_place(lookups, "country", place_id), cities=cities
+        )
+
+
+def destination_country(lookups: Lookups, text: str) -> CountryMention | None:
+    """The one country named in the message, if it is not where the traveler comes from."""
+    mentions = lookups.find_country_mentions(text)
+    if len({(m.kind, m.id) for m in mentions}) != 1:
+        return None
+    mention = mentions[0]
+    tokens = fold(text).split()
+    before = mention.start - 1
+    while before >= 0 and tokens[before] in _ARTICLES:
+        before -= 1
+    if before >= 0 and tokens[before] in ORIGIN_WORDS:
+        return None
+    return mention
+
+
+def fill_destination(
+    out: NormalizedRequest, lookups: Lookups, text: str, lang: Lang, taxonomy: Taxonomy
+) -> None:
+    """Country fill (see the module docstring)."""
+    if out.raw.destination:
+        out.destination_source = "model"
+        return
+    if "destination" not in taxonomy.subcategories[str(out.subcategory)].required_slots:
+        return
+    mention = destination_country(lookups, text)
+    if mention is None:
+        return
+    table = lookups.countries if mention.kind == "country" else lookups.other_countries
+    raw = table[mention.id]["names"][lang]
+    set_place(out, lookups, "destination", mention.kind, mention.id, raw)
+    out.destination_source = "country_fill"
 
 
 def resolve_currency(lookups: Lookups, raw: str) -> str | None:
@@ -147,7 +227,6 @@ def normalize_request(
     request: Request, lang: Lang, today: date, lookups: Lookups
 ) -> NormalizedRequest:
     ent = request.entities
-    sub = str(request.subcategory)
     out = NormalizedRequest(
         subcategory=request.subcategory,
         raw=ent,
@@ -158,11 +237,12 @@ def normalize_request(
     for field in PLACE_FIELDS:
         raw = getattr(ent, field)
         if raw:
-            place = resolve_place(lookups, raw, sub)
-            if place is None:
+            kinds: tuple[PlaceKind, ...] = ("city", "country", "other_country")
+            match = lookups.resolve_place(raw, kinds)
+            if match is None:
                 out.unsupported[field] = raw
             else:
-                setattr(out, field, place)
+                set_place(out, lookups, field, match.kind, match.id, raw)
     for field in CURRENCY_FIELDS:
         raw = getattr(ent, field)
         if raw:
@@ -213,6 +293,17 @@ def normalize_dates(out: NormalizedRequest, lang: Lang, today: date) -> None:
 
 
 def normalize_query(
-    requests: list[Request], lang: Lang, today: date, lookups: Lookups
+    requests: list[Request],
+    lang: Lang,
+    today: date,
+    lookups: Lookups,
+    text: str | None = None,
+    taxonomy: Taxonomy | None = None,
 ) -> list[NormalizedRequest]:
-    return [normalize_request(r, lang, today, lookups) for r in requests]
+    """Normalize every request; with the message `text`, also apply the country fill."""
+    out = [normalize_request(r, lang, today, lookups) for r in requests]
+    if text is not None:
+        tax = taxonomy or get_taxonomy()
+        for req in out:
+            fill_destination(req, lookups, text, lang, tax)
+    return out
