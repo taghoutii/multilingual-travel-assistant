@@ -13,7 +13,7 @@ import asyncio
 import time
 from typing import Any
 
-from travel_agent.core.config import HF_CACHE, get_settings
+from travel_agent.core.config import HF_CACHE, get_secrets, get_settings
 from travel_agent.core.logging_setup import get_logger
 from travel_agent.understanding.base import Prediction, Understander
 from travel_agent.understanding.chat_format import render_prompt
@@ -59,7 +59,9 @@ def load_model(
         from peft import PeftModel
 
         # merged for inference: same compute as the base model, so latencies are comparable
-        model = PeftModel.from_pretrained(model, adapter, revision=adapter_revision)
+        # private repo: HF_TOKEN from .env (None -> huggingface_hub's own login, if any)
+        token = get_secrets().get("HF_TOKEN")
+        model = PeftModel.from_pretrained(model, adapter, revision=adapter_revision, token=token)
         model = model.merge_and_unload()
     model.eval()
     return model
