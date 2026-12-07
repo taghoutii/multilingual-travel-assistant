@@ -339,7 +339,7 @@ def ui_of(harness: Harness) -> gr.Blocks:
     return build_ui(app)
 
 
-def click_handler(demo: gr.Blocks, button: gr.Button) -> Any:
+def click_handler(demo: gr.Blocks, button: gr.blocks.Block) -> Any:
     (dep,) = [d for d in demo.fns.values() if d.targets == [(button._id, "click")]]
     return dep
 

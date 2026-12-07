@@ -5,7 +5,9 @@
 
 Validation uses data/synthetic/val.jsonl (in scope) and data/synthetic/off_topic.jsonl (off topic).
 Both were used to choose the gate's threshold and hyper-parameters, so validation numbers are
-tuning numbers; the test split gives the unbiased ones. Writes reports/language_scope_<split>.md.
+tuning numbers; the test split gives the unbiased ones. Writes every breakdown (per language,
+style, request count, off-topic kind, decision rule, errors, latency) to
+outputs/language_scope/<split>.md; reports/language_scope.md summarizes both splits.
 Rates come with Wilson 95% intervals.
 """
 
@@ -25,7 +27,7 @@ from travel_agent.gate.language_id import LanguageIdentifier, LanguageResult, fa
 from travel_agent.gate.scope_gate import ScopeGate, model_path
 
 DATA = PROJECT_ROOT / "data"
-REPORTS = PROJECT_ROOT / "reports"
+OUT_DIR = PROJECT_ROOT / "outputs" / "language_scope"
 
 # Small probe of messages in languages the assistant does not support (expected: "unsupported").
 OTHER_LANGUAGE_PROBE = [
@@ -281,8 +283,8 @@ def main() -> int:
     ]
     lid_acc = rate(lid_ok[i] for i in lid_scored)
     out[2:2] = summary(args.split, meta, gate.threshold, lid_acc, in_by_lang, off_by_lang)
-    REPORTS.mkdir(exist_ok=True)
-    path = REPORTS / f"language_scope_{args.split}.md"
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    path = OUT_DIR / f"{args.split}.md"
     path.write_text("\n".join(out), encoding="utf-8", newline="\n")
     print("\n".join(out))
     print(f"written {path}")

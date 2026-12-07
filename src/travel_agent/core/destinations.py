@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from functools import lru_cache
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -76,8 +75,3 @@ class Catalog(_Frozen):
 
 def load_catalog(path: Path = DESTINATIONS_PATH) -> Catalog:
     return Catalog.model_validate(read_yaml(path))
-
-
-@lru_cache(maxsize=1)
-def get_catalog() -> Catalog:
-    return load_catalog()

@@ -3,7 +3,7 @@
 One line per call (after its retries): timestamp (UTC), run, provider, model, stage, input /
 output / reasoning tokens, latency (final attempt's request only), wait (pacing and retry
 backoff before it), attempts, final status, finish_reason, whether the output
-cap was hit, and the error. Cost is computed from these lines in Phase 4 (configs/costs.yaml).
+cap was hit, and the error.
 The logs of every run of the day are summed to seed the daily request and token counters, so a
 resumed run knows how much of the provider's daily quota is already used.
 """

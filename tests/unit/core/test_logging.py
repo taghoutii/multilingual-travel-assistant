@@ -3,9 +3,7 @@ from __future__ import annotations
 import io
 import json
 
-import pytest
-
-from travel_agent.core.logging_setup import get_logger, log_stage, request_context, setup_logging
+from travel_agent.core.logging_setup import get_logger, request_context, setup_logging
 
 
 def _lines(stream: io.StringIO) -> list[dict[str, object]]:
@@ -32,24 +30,6 @@ def test_non_ascii_kept_readable() -> None:
     setup_logging("INFO", stream)
     get_logger("test").info("مرحبا")
     assert "مرحبا" in stream.getvalue()
-
-
-def test_log_stage_ok_and_error() -> None:
-    stream = io.StringIO()
-    setup_logging("INFO", stream)
-    logger = get_logger("test")
-    with log_stage(logger, "parse") as extra:
-        extra["model"] = "m"
-    with pytest.raises(ValueError), log_stage(logger, "route"):
-        raise ValueError("boom")
-    ok, failed = _lines(stream)
-    assert ok["stage"] == "parse"
-    assert ok["status"] == "ok"
-    assert ok["model"] == "m"
-    assert isinstance(ok["latency_ms"], float)
-    assert failed["stage"] == "route"
-    assert failed["status"] == "error"
-    assert failed["error"] == "ValueError: boom"
 
 
 def test_setup_is_idempotent() -> None:

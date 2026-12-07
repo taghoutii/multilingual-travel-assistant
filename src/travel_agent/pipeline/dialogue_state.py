@@ -134,6 +134,8 @@ def remembered_slots(requests: list[NormalizedRequest]) -> tuple[dict[str, Any],
                 "city_choice",
                 "from_country",
                 "destination_source",
+                "date_start_from_end",
+                "shared_slots",
             }:
                 continue
             if name in {"defaults_applied"} or name in req.defaults_applied:

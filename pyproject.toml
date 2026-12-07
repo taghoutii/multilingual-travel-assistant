@@ -42,6 +42,9 @@ ml = [
     "transformers==5.24.1",
     "xgrammar==0.2.9",
 ]
+report = [
+    "matplotlib==3.11.2",
+]
 
 [build-system]
 requires = ["uv_build>=0.11.26,<0.12"]
@@ -71,7 +74,7 @@ asyncio_default_fixture_loop_scope = "function"
 addopts = "-ra"
 
 [[tool.mypy.overrides]]
-module = ["dateparser", "sentence_transformers", "numpy", "fasttext", "sklearn.*", "joblib", "jsonschema"]
+module = ["dateparser", "sentence_transformers", "numpy", "matplotlib", "matplotlib.*", "fasttext", "sklearn.*", "joblib", "jsonschema"]
 ignore_missing_imports = true
 
 # ML libraries are only installed with the `ml` group (not in CI): treat them as untyped

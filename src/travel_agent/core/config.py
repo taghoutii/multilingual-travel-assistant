@@ -84,7 +84,6 @@ class UnderstandingSettings(_Frozen):
     constrained_decoding: bool = True
     adapter: str | None = None
     adapter_revision: str | None = None
-    xlmr_model: str | None = None
     api_reasoning_effort: Literal["low", "medium", "high"] | None = None
     retries: int = Field(ge=0)
     fallback_role: str | None = None

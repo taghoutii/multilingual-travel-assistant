@@ -67,15 +67,6 @@ class Taxonomy(BaseModel):
             if unknown:
                 raise ValueError(f"{name}: unknown slots {sorted(unknown)}")
 
-    def category_of(self, subcategory: str) -> str:
-        return self.subcategories[subcategory].category
-
-    def by_category(self) -> dict[str, list[str]]:
-        out: dict[str, list[str]] = {c: [] for c in self.categories}
-        for name, spec in self.subcategories.items():
-            out[spec.category].append(name)
-        return out
-
 
 def read_subcategory_names(path: Path = TAXONOMY_PATH) -> list[str]:
     """Subcategory names in file order, without full validation (used to build the enum)."""
