@@ -27,6 +27,11 @@ class HandlerSettings(_Frozen):
     retries: int = Field(ge=0)
 
 
+class ServiceSettings(_Frozen):
+    base_url: str
+    api_key_env: str
+
+
 class LLMClientSettings(_Frozen):
     timeout_s: float = Field(gt=0)
     max_retries: int = Field(ge=0)  # for 429, 5xx and timeouts
@@ -55,6 +60,7 @@ class ModelSettings(_Frozen):
     model: str | None
     family: str
     temperature: float = Field(default=0.0, ge=0, le=2)
+    reasoning_effort: Literal["low", "medium", "high"] | None = None  # gpt-oss models only
 
 
 class LanguageIdSettings(_Frozen):
@@ -71,6 +77,7 @@ class ScopeGateSettings(_Frozen):
 
 
 class UnderstandingSettings(_Frozen):
+    backend: Literal["qwen_lora", "gpt_oss"] = "qwen_lora"  # production model A
     base_model: str
     revision: str
     enable_thinking: Literal[False] = False  # thinking is never used (training = inference)
@@ -92,6 +99,7 @@ class Settings(_Frozen):
     max_sub_requests: int = Field(ge=1)
     eval_reference_date: date
     handlers: HandlerSettings
+    services: dict[str, ServiceSettings]
     llm_client: LLMClientSettings
     providers: dict[str, ProviderSettings]
     models: dict[str, ModelSettings]
@@ -107,6 +115,9 @@ class Settings(_Frozen):
         for role, cfg in self.models.items():
             if cfg.provider not in self.providers:
                 raise ValueError(f"models.{role}: unknown provider {cfg.provider!r}")
+        for service in ("openweathermap", "exchangerate"):
+            if service not in self.services:
+                raise ValueError(f"services.{service} is required")
         for role in ("generation", "ragas_judge"):
             if role not in self.models:
                 raise ValueError(f"models.{role} is required")

@@ -13,7 +13,8 @@ Status: work in progress.
 2. **Scope gate**: One-Class SVM on multilingual sentence embeddings; off-topic messages get a
    reply listing what the assistant can help with.
 3. **Understanding**: Qwen3-1.7B + LoRA with JSON-schema constrained decoding → 1 to 3 requests
-   (subcategory + entities); one retry, then a gpt-oss-120b fallback.
+   (subcategory + entities); one retry, then a gpt-oss-120b fallback. The demo currently runs
+   gpt-oss-120b instead (`understanding.backend: gpt_oss`), see Limitations.
 4. **Normalization**: dates (fr / en / ar) to ISO, places to a 32-city catalog, currencies to ISO 4217.
 5. **Dialogue state**: per-session slots carried over between turns; clarification questions for
    missing information.
@@ -42,6 +43,12 @@ uv run python scripts/eval/predict_understanding.py --contender gpt_oss --data <
 
 LoRA and XLM-R training and the local predictions run in the Kaggle notebooks (`notebooks/`, T4 GPU).
 
+Chat with the pipeline in the terminal, with the per-stage trace (real API calls):
+
+```bash
+uv run --group ml python scripts/chat.py [--backend qwen_lora|gpt_oss]
+```
+
 ## Results
 
 | Stage | Test result | Report |
@@ -69,6 +76,11 @@ LoRA and XLM-R training and the local predictions run in the Kaggle notebooks (`
   contact-a-person requests) and on Arabic off-topic messages (81.7% rejected: food-ordering and
   calendar requests); see [the test report](reports/language_scope_test.md).
 - Destinations are limited to a fixed catalog of 32 cities.
+- The production design for understanding is Qwen3-1.7B + LoRA (`understanding.backend:
+  qwen_lora`), but with transformers on CPU in fp32 it takes 33–45 s per message (about 8.4 GB of
+  memory), too slow for an interactive demo. The demo therefore uses gpt-oss-120b through the API
+  (`gpt_oss`). A quantized GGUF export served with llama.cpp is planned to bring the local model
+  back.
 
 ## Project layout
 

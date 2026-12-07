@@ -1,0 +1,107 @@
+# Clarification questions (stage 5) and fixed replies, in the user's language.
+# clarify.<lang>.ask: one line per incomplete request, with {task} and {slots}; `sep` joins slot
+# labels and `and` joins the last two. slot_overrides: labels that depend on the subcategory.
+# Every required slot of taxonomy.yaml needs a label (checked by pipeline/templates.py).
+
+clarify:
+  en:
+    ask: "To {task}, could you tell me {slots}?"
+    sep: ", "
+    and: " and "
+    tasks:
+      flight_search: "search for flights"
+      hotel_search: "find a hotel"
+      weather: "check the weather"
+      food: "suggest local dishes"
+      attractions: "suggest things to do"
+      currency_exchange: "convert the currency"
+    slots:
+      origin: "the departure city"
+      destination: "the destination"
+      date_start: "the departure date"
+      date_end: "the return date"
+      currency_from: "the currency to convert from"
+      currency_to: "the currency to convert to"
+    slot_overrides:
+      hotel_search:
+        destination: "the city"
+        date_start: "the check-in date"
+        date_end: "the check-out date or the number of nights"
+      weather:
+        destination: "the city"
+  fr:
+    ask: "Pour {task}, pourriez-vous m'indiquer {slots} ?"
+    sep: ", "
+    and: " et "
+    tasks:
+      flight_search: "rechercher des vols"
+      hotel_search: "trouver un hôtel"
+      weather: "consulter la météo"
+      food: "vous suggérer des plats locaux"
+      attractions: "vous suggérer des choses à faire"
+      currency_exchange: "convertir la devise"
+    slots:
+      origin: "la ville de départ"
+      destination: "la destination"
+      date_start: "la date de départ"
+      date_end: "la date de retour"
+      currency_from: "la devise à convertir"
+      currency_to: "la devise souhaitée"
+    slot_overrides:
+      hotel_search:
+        destination: "la ville"
+        date_start: "la date d'arrivée"
+        date_end: "la date de départ ou le nombre de nuits"
+      weather:
+        destination: "la ville"
+  ar:
+    ask: "لكي {task}، يُرجى تحديد {slots}."
+    sep: "، "
+    and: " و"
+    tasks:
+      flight_search: "أبحث لك عن رحلات جوية"
+      hotel_search: "أجد لك فندقًا"
+      weather: "أطّلع على حالة الطقس"
+      food: "أقترح عليك أطباقًا محلية"
+      attractions: "أقترح عليك أماكن للزيارة"
+      currency_exchange: "أحوّل العملة"
+    slots:
+      origin: "مدينة المغادرة"
+      destination: "الوجهة"
+      date_start: "تاريخ المغادرة"
+      date_end: "تاريخ العودة"
+      currency_from: "العملة المراد التحويل منها"
+      currency_to: "العملة المراد التحويل إليها"
+    slot_overrides:
+      hotel_search:
+        destination: "المدينة"
+        date_start: "تاريخ الوصول"
+        date_end: "تاريخ المغادرة أو عدد الليالي"
+      weather:
+        destination: "المدينة"
+
+# contact_human reply (template handler). Fictional address: the agency does not exist.
+contact_human:
+  en: >-
+    You can reach a Demo Travel Agency agent by email at agents@demo-travel-agency.example,
+    Monday to Friday, 9:00 to 18:00. An agent will reply within one business day.
+  fr: >-
+    Vous pouvez joindre un conseiller de Demo Travel Agency par e-mail à
+    agents@demo-travel-agency.example, du lundi au vendredi de 9 h à 18 h. Un conseiller vous
+    répondra sous un jour ouvré.
+  ar: >-
+    يمكنك التواصل مع أحد موظفي Demo Travel Agency عبر البريد الإلكتروني
+    agents@demo-travel-agency.example، من الاثنين إلى الجمعة، من الساعة 9:00 إلى 18:00.
+    سيردّ عليك أحد الموظفين خلال يوم عمل واحد.
+
+# Model A failed after its retry and fallback.
+not_understood:
+  en: "Sorry, I did not understand your request. Could you rephrase it?"
+  fr: "Désolé, je n'ai pas compris votre demande. Pourriez-vous la reformuler ?"
+  ar: "عذرًا، لم أفهم طلبك. هل يمكنك إعادة صياغته؟"
+
+# Model B failed, or the daily API limit is reached.
+service_unavailable:
+  en: "Sorry, I cannot answer right now. Please try again in a moment."
+  fr: "Désolé, je ne peux pas répondre pour le moment. Veuillez réessayer dans un instant."
+  ar: "عذرًا، لا أستطيع الرد الآن. يُرجى المحاولة مرة أخرى بعد قليل."
