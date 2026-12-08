@@ -97,6 +97,6 @@ ignore_missing_imports = true
 # ML libraries are only installed with the `ml` group (not in CI): treat them as untyped
 # everywhere so local and CI type checks agree.
 [[tool.mypy.overrides]]
-module = ["torch", "torch.*", "transformers", "transformers.*", "peft", "peft.*", "xgrammar", "xgrammar.*", "mlflow", "mlflow.*", "huggingface_hub", "huggingface_hub.*", "sentence_transformers.*", "psutil"]
+module = ["torch", "torch.*", "transformers", "transformers.*", "peft", "peft.*", "xgrammar", "xgrammar.*", "mlflow", "mlflow.*", "huggingface_hub", "huggingface_hub.*", "sentence_transformers.*", "psutil", "llama_cpp", "llama_cpp.*"]
 ignore_missing_imports = true
 follow_imports = "skip"
