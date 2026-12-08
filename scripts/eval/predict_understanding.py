@@ -3,11 +3,13 @@
     uv run --group ml python scripts/eval/predict_understanding.py --contender qwen_lora --data <f>
     uv run python scripts/eval/predict_understanding.py --contender gpt_oss --data <jsonl>
 
-Contenders: qwen_prompted, qwen_lora, gpt_oss, xlmr. Each query gets one raw attempt: no retry
-and no fallback (the retry prompt is never used here). Local Qwen uses constrained decoding
-unless --no-constrained (debugging only). Only in-scope records are predicted.
+Contenders: qwen_prompted, qwen_lora, qwen_gguf (llama.cpp on CPU), gpt_oss, xlmr. Each
+query gets one raw attempt: no retry and no fallback (the retry prompt is never used here). Local
+Qwen uses constrained decoding unless --no-constrained (debugging only). Only in-scope records are
+predicted.
 
-Output: outputs/predictions/<contender>_<data>.jsonl, one line per query written as it goes, and
+Output: outputs/predictions/<contender>_<data>.jsonl (qwen_gguf: qwen_gguf_<quant>_<data>.jsonl,
+the level of understanding.gguf.file or --gguf-quant), one line per query written as it goes, and
 a .meta.json file with the run identity (contender, provider, exact model id, revision or API
 model name, decoding settings, output mode, decoding schema hash, prompt hash, package versions)
 and one entry per invocation.
@@ -48,7 +50,7 @@ from travel_agent.understanding.runner import (
 )
 from travel_agent.understanding.schema import decoding_schema, schema_sha256
 
-CONTENDERS = ("qwen_prompted", "qwen_lora", "gpt_oss", "xlmr")
+CONTENDERS = ("qwen_prompted", "qwen_lora", "qwen_gguf", "gpt_oss", "xlmr")
 OUT_DIR = PROJECT_ROOT / "outputs" / "predictions"
 EXIT_DAILY_LIMIT = 3
 
@@ -105,6 +107,32 @@ def build(args: argparse.Namespace, run: str) -> tuple[Understander, dict[str, A
             "device": str(understander.model.device),
         }
         return understander, info
+    if args.contender == "qwen_gguf":
+        from travel_agent.understanding.qwen_gguf import GgufUnderstander, gguf_settings
+
+        gguf = GgufUnderstander.from_settings(
+            constrained=not args.no_constrained, quant=args.gguf_quant
+        )
+        assert gguf.model_path is not None
+        gcfg = gguf_settings()
+        return gguf, {
+            "provider": "local (llama.cpp)",
+            "model": gcfg.repo,
+            "revision": gcfg.revision,  # None = local export in models/gguf/
+            "model_file": gguf.model_path.name,
+            "model_sha256": file_sha256(gguf.model_path),
+            "tokenizer": cfg.base_model,
+            "tokenizer_revision": cfg.revision,
+            "constrained_decoding": gguf.grammar is not None,
+            "output_mode": "json_schema_grammar" if gguf.grammar is not None else "free_text",
+            "decoding_schema_sha256": schema_sha256(
+                decoding_schema() if gguf.grammar is not None else None
+            ),
+            "max_output_tokens": gguf.max_new_tokens,
+            "device": "cpu",
+            "n_threads": gguf.llama.n_threads,
+            "cpu": platform.processor(),
+        }
     if args.contender == "gpt_oss":
         from travel_agent.understanding.llm_api import ApiUnderstander
 
@@ -140,9 +168,17 @@ def build(args: argparse.Namespace, run: str) -> tuple[Understander, dict[str, A
     }
 
 
+def file_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(2**20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def versions() -> dict[str, str]:
     out = {"python": platform.python_version()}
-    for name in ("torch", "transformers", "peft", "xgrammar", "openai"):
+    for name in ("torch", "transformers", "peft", "xgrammar", "llama-cpp-python", "openai"):
         with contextlib.suppress(metadata.PackageNotFoundError):
             out[name] = metadata.version(name)
     return out
@@ -167,11 +203,17 @@ def main() -> int:
     parser.add_argument("--adapter")
     parser.add_argument("--xlmr-model", help="fine-tuned XLM-R: Hugging Face repo or local dir")
     parser.add_argument("--device")
+    parser.add_argument("--gguf-quant", help="qwen_gguf: another quantization level, e.g. Q4_K_M")
     args = parser.parse_args()
 
     set_seed(get_settings().seed)
     records = load_records(args.data, args.limit)
-    out = args.out or OUT_DIR / f"{args.contender}_{args.data.stem}.jsonl"
+    run_name = args.contender
+    if args.contender == "qwen_gguf":
+        from travel_agent.understanding.qwen_gguf import file_quant, gguf_settings
+
+        run_name += f"_{(args.gguf_quant or file_quant(gguf_settings().file)).lower()}"
+    out = args.out or OUT_DIR / f"{run_name}_{args.data.stem}.jsonl"
     out.parent.mkdir(parents=True, exist_ok=True)
     understander, info = build(args, out.stem)
     identity = {

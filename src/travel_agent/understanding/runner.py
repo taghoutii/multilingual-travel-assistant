@@ -3,10 +3,10 @@
 Each query is sent once with `predict(text)`: no retry prompt, no fallback (the retry prompt is
 used only by `RobustUnderstander` in production). Every prediction line is appended and flushed
 at once; running the same command again skips the ids already written. A run is resumed only if
-its identity (contender, model, revision, adapter, provider, decoding settings, output mode,
-decoding schema hash, prompt hash) is the same as the one recorded in the .meta.json file, so a
-file never mixes two setups. A daily API limit (`DailyLimitReached`) stops the run cleanly:
-nothing is written for the query in flight.
+its identity (contender, model, revision, model file hash, adapter, provider, decoding settings,
+output mode, decoding schema hash, prompt hash) is the same as the one recorded in the .meta.json
+file, so a file never mixes two setups. A daily API limit (`DailyLimitReached`) stops the run
+cleanly: nothing is written for the query in flight.
 """
 
 from __future__ import annotations
@@ -28,6 +28,7 @@ IDENTITY_FIELDS = (
     "provider",
     "model",
     "revision",
+    "model_sha256",
     "adapter",
     "adapter_revision",
     "tokenizer",

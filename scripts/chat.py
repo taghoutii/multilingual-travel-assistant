@@ -1,7 +1,8 @@
 """Chat with the pipeline in the terminal and print the per-stage trace (manual testing).
 
-    uv run --group ml python scripts/chat.py [--backend qwen_lora|gpt_oss] [--today 2026-12-01]
+    uv run --group ml python scripts/chat.py [--backend B] [--today 2026-12-01]
                                              [--no-trace] [--full-trace] [--log-level WARNING]
+    B = model A backend: qwen_gguf | qwen_lora | gpt_oss (default: understanding.backend)
 
 Commands: /reset starts a new session, /quit exits. Real API calls are made (Groq for model B,
 OpenWeatherMap, ExchangeRate-API; Groq for model A with gpt_oss): they use the shared free quota.
@@ -148,7 +149,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument(
         "--backend",
-        choices=["qwen_lora", "gpt_oss"],
+        choices=["qwen_gguf", "qwen_lora", "gpt_oss"],
         help="model A backend (default: understanding.backend in settings.yaml)",
     )
     parser.add_argument("--today", help="reference date YYYY-MM-DD (default: today)")

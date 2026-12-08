@@ -59,7 +59,7 @@ def load_model(
         from peft import PeftModel
 
         # merged for inference: same compute as the base model, so latencies are comparable
-        # private repo: HF_TOKEN from .env (None -> huggingface_hub's own login, if any)
+        # HF_TOKEN from .env if set (None -> anonymous or huggingface_hub's own login)
         token = get_secrets().get("HF_TOKEN")
         model = PeftModel.from_pretrained(model, adapter, revision=adapter_revision, token=token)
         model = model.merge_and_unload()

@@ -5,7 +5,8 @@
 Reads data/test/<data> (in-scope records) and outputs/predictions/<contender>_<data stem>.jsonl
 for each contender. Every metric gets a paired bootstrap 95% CI (seeded,
 the same resampled queries for every contender), overall, per source and per language, plus
-the difference to the best contender on that metric. XLM-R is scored on subcategories only.
+the difference to the best contender on that metric (serving variants such as the GGUF are
+compared but never picked as the best). XLM-R is scored on subcategories only.
 Latency p50/p95 comes from the prediction files.
 
 Writes outputs/benchmark/results.json, outputs/benchmark/tables.md (the tables for
@@ -44,13 +45,25 @@ from travel_agent.eval.gate_metrics import percentile
 from travel_agent.normalization.lookups import get_lookups
 from travel_agent.understanding.base import read_predictions
 
-CONTENDERS = ("xlmr", "qwen_prompted", "qwen_lora", "gpt_oss")
+CONTENDERS = (
+    "xlmr",
+    "qwen_prompted",
+    "qwen_lora",
+    "gpt_oss",
+    "qwen_gguf_q4_k_m",
+    "qwen_gguf_q8_0",
+)
 NAMES = {
     "xlmr": "XLM-R base (multi-label)",
     "qwen_prompted": "Qwen3-1.7B prompted",
     "qwen_lora": "Qwen3-1.7B + LoRA",
     "gpt_oss": "gpt-oss-120b (Groq)",
+    "qwen_gguf_q4_k_m": "Qwen + LoRA, Q4_K_M on CPU",
+    "qwen_gguf_q8_0": "Q8_0 on CPU",
 }
+# Serving variants of a contender: scored and compared, never picked as the best on a metric, so
+# adding one leaves every other contender's numbers and differences unchanged.
+VARIANTS = frozenset({"qwen_gguf_q4_k_m", "qwen_gguf_q8_0"})
 ENCODER_ONLY = frozenset({"xlmr"})
 PRED_DIR = PROJECT_ROOT / "outputs" / "predictions"
 OUT_DIR = PROJECT_ROOT / "outputs" / "benchmark"
@@ -169,7 +182,8 @@ def main() -> int:
                     if applicable(c, m)
                 }
                 pick = min if m in LOWER_IS_BETTER else max
-                best = pick(ests, key=lambda c, ests=ests: ests[c].value)  # type: ignore[misc]
+                ranked = [c for c in ests if c not in VARIANTS]
+                best = pick(ranked, key=lambda c, ests=ests: ests[c].value)  # type: ignore[misc]
                 diffs = {
                     c: paired_difference(METRICS[m], tables[c], tables[best], idx, draws)
                     for c in ests
