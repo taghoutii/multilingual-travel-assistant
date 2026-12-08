@@ -3,19 +3,18 @@
     uv run python scripts/data/download_models.py                          # fastText language ID
     uv run --group ml python scripts/data/download_models.py --embeddings  # + embeddings model
 
-The fastText file is skipped when already present. The embeddings model is cached by
-sentence-transformers under models/hf.
+The app also downloads both on first use; this script fetches them ahead of time. The fastText
+file is skipped when already present and checked against `language_id.sha256`. The embeddings
+model (at `embeddings_revision`) is cached by sentence-transformers under models/hf.
 """
 
 from __future__ import annotations
 
 import argparse
-import shutil
 import sys
-import urllib.request
 
 from travel_agent.core.config import get_settings
-from travel_agent.gate.language_id import LID_URL, model_path
+from travel_agent.gate.language_id import LID_URL, ensure_model, model_path
 
 
 def download_language_id(force: bool = False) -> None:
@@ -23,13 +22,9 @@ def download_language_id(force: bool = False) -> None:
     if target.exists() and not force:
         print(f"{target} already present")
         return
-    target.parent.mkdir(parents=True, exist_ok=True)
-    tmp = target.with_suffix(".part")
     print(f"downloading {LID_URL}")
-    with urllib.request.urlopen(LID_URL, timeout=60) as response, tmp.open("wb") as out:
-        shutil.copyfileobj(response, out)
-    tmp.replace(target)
-    print(f"saved {target} ({target.stat().st_size / 1e6:.1f} MB)")
+    ensure_model(target, force=force)
+    print(f"saved {target} ({target.stat().st_size / 1e6:.1f} MB, sha256 checked)")
 
 
 def download_embeddings() -> None:

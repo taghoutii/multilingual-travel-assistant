@@ -65,12 +65,15 @@ class ModelSettings(_Frozen):
 
 class LanguageIdSettings(_Frozen):
     model: str
+    sha256: str | None = None  # expected hash of the downloaded file (the URL has no version)
     unsupported_min_prob: float = Field(gt=0, le=1)
     keep_previous_below: float = Field(ge=0, le=1)
 
 
 class ScopeGateSettings(_Frozen):
     model_file: str
+    repo: str | None = None  # Hugging Face repo holding model_file and its .meta.json
+    revision: str | None = None  # Hub commit; None = the local file in models/
     target_in_scope_accept: float = Field(gt=0, le=1)
     nu_grid: list[float] = Field(min_length=1)
     gamma_grid: list[float | Literal["scale", "auto"]] = Field(min_length=1)
@@ -129,6 +132,7 @@ class Settings(_Frozen):
     api_log_dir: str
     understanding: UnderstandingSettings
     embeddings_model: str
+    embeddings_revision: str | None = None  # Hub commit; None = latest
     language_id: LanguageIdSettings
     scope_gate: ScopeGateSettings
     serving: ServingSettings = ServingSettings()

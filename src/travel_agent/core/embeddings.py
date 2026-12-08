@@ -18,8 +18,12 @@ Embedder = Callable[[list[str]], Any]
 def load_embedder(model_name: str | None = None, batch_size: int = 64) -> Embedder:
     from sentence_transformers import SentenceTransformer
 
+    settings = get_settings()
+    name = model_name or settings.embeddings_model
     model = SentenceTransformer(
-        model_name or get_settings().embeddings_model, cache_folder=str(HF_CACHE)
+        name,
+        revision=settings.embeddings_revision if name == settings.embeddings_model else None,
+        cache_folder=str(HF_CACHE),
     )
 
     def embed(texts: list[str]) -> Any:

@@ -1,0 +1,12 @@
+services:
+  app:
+    build: .
+    image: travel-agent
+    env_file: .env
+    ports:
+      - "8000:8000"
+    volumes:
+      - models:/app/models   # Hugging Face cache + fastText: downloaded once
+
+volumes:
+  models:
