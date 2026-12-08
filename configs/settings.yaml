@@ -107,16 +107,20 @@ understanding:
   retries: 1                    # production: retry once with the validation error appended
   fallback_role: understanding_api   # production: model role used after a failed retry
 embeddings_model: sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
+embeddings_revision: e8f8c211226b894fcb81acc59f3b34ba3efd5f42   # Hub commit the scope gate was trained with
 
 # Stage 1. Thresholds chosen on the synthetic data.
 language_id:
-  model: lid.176.ftz            # in models/, fetched by scripts/data/download_models.py
+  model: lid.176.ftz            # in models/, downloaded on first use (URL has no version: pinned by hash)
+  sha256: 8f3472cfe8738a7b6099e8e999c3cbfae0dcd15696aac7d7738a8039db603e83
   unsupported_min_prob: 0.85    # top label outside fr/en/ar at or above this -> unsupported
   keep_previous_below: 0.5      # multi-turn: a weaker detection keeps the previous language
 
 # Stage 2. One-Class SVM on embeddings of in-scope training queries.
 scope_gate:
-  model_file: scope_gate.joblib # in models/, written by scripts/train/train_scope_gate.py
+  model_file: scope_gate.joblib # written by scripts/train/train_scope_gate.py (+ .meta.json)
+  repo: pinatcha/travel-agent-scope-gate    # public Hugging Face repo (train_scope_gate.py --push)
+  revision: 4cdec5fcd0791034a91f4706cb9c10f8cf033cb5   # Hub commit (2026-12-08); null = local file in models/
   target_in_scope_accept: 0.97  # threshold = score quantile accepting this share of in-scope val
   nu_grid: [0.01, 0.02, 0.05, 0.1]
   gamma_grid: [scale, 2.0, 4.0, 8.0]   # capped at 8: above it scores saturate (template memorization)

@@ -20,7 +20,7 @@ import joblib
 import numpy as np
 from sklearn.svm import OneClassSVM
 
-from travel_agent.core.config import PROJECT_ROOT, get_settings
+from travel_agent.core.config import HF_CACHE, PROJECT_ROOT, get_settings
 from travel_agent.core.embeddings import Embedder
 
 MODELS_DIR = PROJECT_ROOT / "models"
@@ -125,14 +125,35 @@ class ScopeGate:
 
 
 def model_path() -> Path:
+    """The local file, written by scripts/train/train_scope_gate.py."""
     return MODELS_DIR / get_settings().scope_gate.model_file
+
+
+def meta_path(path: Path) -> Path:
+    """scope_gate.joblib -> scope_gate.meta.json (training data hashes, embeddings revision)."""
+    return path.with_suffix(".meta.json")
+
+
+def resolve_model_path() -> Path:
+    """The pinned Hub file (downloaded once into models/hf/), or the local file when no
+    revision is set."""
+    cfg = get_settings().scope_gate
+    if cfg.revision is None:
+        return model_path()
+    if cfg.repo is None:
+        raise ValueError("scope_gate.revision is set but scope_gate.repo is not")
+    from huggingface_hub import hf_hub_download
+
+    return Path(
+        hf_hub_download(cfg.repo, cfg.model_file, revision=cfg.revision, cache_dir=str(HF_CACHE))
+    )
 
 
 @lru_cache(maxsize=1)
 def get_scope_gate() -> ScopeGate:
     from travel_agent.core.embeddings import load_embedder
 
-    gate = ScopeGate.load(model_path(), load_embedder())
+    gate = ScopeGate.load(resolve_model_path(), load_embedder())
     trained_with = gate.meta.get("embeddings_model")
     if trained_with != get_settings().embeddings_model:
         raise RuntimeError(f"scope gate trained with {trained_with!r}; run train_scope_gate.py")

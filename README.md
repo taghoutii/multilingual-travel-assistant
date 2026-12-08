@@ -41,34 +41,43 @@ flowchart LR
 | Understanding | Qwen3-1.7B + LoRA ties gpt-oss-120b (full parse 91.9% vs 90.1%, difference within noise) and beats its prompted base (64.0%) | [benchmark.md](reports/benchmark.md) |
 | Quantization | Q8_0 on CPU gives the same test metrics as the fp16 LoRA, median 3.1 s per message (laptop CPU, 4 cores); Q4_K_M is faster (1.9 s) but loses 4.5 points of full parse | [benchmark.md](reports/benchmark.md) |
 
-## Quickstart
+## Run with Docker
+
+Requires Docker with Compose. One image, one service; models are downloaded on the first start
+into a named volume, so later starts reuse them. Secrets come from `.env`, never from the image.
+
+```bash
+cp .env.example .env       # GROQ_API_KEY (model B, fallback), OPENWEATHER_API_KEY, EXCHANGERATE_API_KEY
+docker compose up
+```
+
+Then open http://localhost:8000. The first start downloads about 2.2 GB of models (GGUF,
+tokenizer, MiniLM, scope gate, fastText) and is ready after about 7.5 minutes on a home
+connection; a restart takes about 1 minute. The image is 2.8 GB (CPU-only torch).
+
+## Run locally
 
 Requires [uv](https://docs.astral.sh/uv/) (Python 3.11 is installed by uv if missing).
 llama-cpp-python comes as a prebuilt CPU wheel, so no compiler is needed.
 
 ```bash
 uv sync --group ml
-cp .env.example .env       # GROQ_API_KEY (model B, fallback), OPENWEATHER_API_KEY, EXCHANGERATE_API_KEY
-uv run --group ml python scripts/data/download_models.py --embeddings
-uv run --group ml python scripts/train/train_scope_gate.py   # needs data/synthetic/ (not committed)
-```
-
-Web demo (FastAPI + Gradio), then open http://127.0.0.1:8000/ui:
-
-```bash
+cp .env.example .env
 uv run --group ml uvicorn travel_agent.serving.api:app --port 8000
 ```
 
-The first start downloads the GGUF (1.7 GB) and the Qwen tokenizer; loading then takes under a
-minute, including one warm-up generation. Terminal chat with the per-stage trace (`--backend
-gpt_oss` to use the API for model A):
+Then open http://127.0.0.1:8000/ui. Every model comes from a pinned source and is downloaded on
+the first start into `models/`: the GGUF and the scope gate from Hugging Face at a fixed revision,
+MiniLM at a fixed revision, fastText checked by its SHA256. Terminal chat with the per-stage trace
+(`--backend gpt_oss` to use the API for model A):
 
 ```bash
 uv run --group ml python scripts/chat.py
 ```
 
 To rebuild the GGUF from the base model and the LoRA adapter:
-`uv run --group ml --group export python scripts/export/export_gguf.py`.
+`uv run --group ml --group export python scripts/export/export_gguf.py`; to retrain the scope
+gate (needs `data/synthetic/`, not committed): `uv run --group ml python scripts/train/train_scope_gate.py`.
 
 ## Data
 
@@ -79,12 +88,4 @@ To rebuild the GGUF from the base model and the LoRA adapter:
 - Off-topic test queries come from [MASSIVE](https://github.com/alexa/massive) (FitzGerald et al.,
   2022), released by Amazon under the CC BY 4.0 license.
 
-## Limitations
 
-- The test set is model-generated rather than written by real users (see Data).
-- Questions outside the 15 supported subcategories are not handled (the assistant declines them),
-  and travel requests just outside them (car rental, trains, taxis) often pass the scope gate.
-- The scope gate is weaker on casual English in-scope messages and Arabic off-topic messages.
-- Destinations are limited to a fixed catalog of 32 cities.
-- Model A takes about 3 s per message on a laptop CPU and needs about 2.5 GB of memory; answers
-  still depend on the Groq API (model B), whose free tier limits the number of messages per day.

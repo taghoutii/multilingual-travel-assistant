@@ -60,8 +60,16 @@ name = "llama-cpp-cpu"
 url = "https://abetlen.github.io/llama-cpp-python/whl/cpu"
 explicit = true
 
+# CPU-only torch on Linux (Docker image): PyPI's Linux build pulls in the CUDA libraries (several
+# GB). Windows and macOS keep PyPI, whose builds there are CPU-only. Kaggle installs its own torch.
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
 [tool.uv.sources]
 llama-cpp-python = { index = "llama-cpp-cpu" }
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
 
 [build-system]
 requires = ["uv_build>=0.11.26,<0.12"]

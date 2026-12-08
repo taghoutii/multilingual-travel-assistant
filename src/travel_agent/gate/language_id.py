@@ -18,7 +18,10 @@ language, so a short follow-up ("ok", "visa tokyo") does not switch the reply la
 
 from __future__ import annotations
 
+import hashlib
 import re
+import shutil
+import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import lru_cache
@@ -53,10 +56,36 @@ def model_path() -> Path:
     return MODELS_DIR / get_settings().language_id.model
 
 
+def file_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(2**20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def ensure_model(path: Path | None = None, url: str = LID_URL, force: bool = False) -> Path:
+    """The fastText file, downloaded on first use and checked against `language_id.sha256`."""
+    target = path or model_path()
+    expected = get_settings().language_id.sha256
+    if target.exists() and not force:
+        return target
+    target.parent.mkdir(parents=True, exist_ok=True)
+    tmp = target.with_suffix(".part")
+    with urllib.request.urlopen(url, timeout=60) as response, tmp.open("wb") as out:
+        shutil.copyfileobj(response, out)
+    actual = file_sha256(tmp)
+    if expected is not None and actual != expected:
+        tmp.unlink()
+        raise RuntimeError(f"{url}: sha256 {actual}, expected {expected}")
+    tmp.replace(target)
+    return target
+
+
 def fasttext_predictor(path: Path | None = None, k: int = TOP_K) -> Predictor:
     import fasttext
 
-    model = fasttext.load_model(str(path or model_path()))
+    model = fasttext.load_model(str(path or ensure_model()))
 
     def predict(text: str) -> list[tuple[str, float]]:
         # model.predict() breaks under numpy 2 (np.array(copy=False)); the binding works.
