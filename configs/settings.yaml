@@ -89,14 +89,20 @@ models:
 
 # Stage 3 (model A). Base model confirmed in Phase 3; revision = Hugging Face commit.
 understanding:
-  backend: gpt_oss              # model A: qwen_lora (production design; 33-45 s/message on CPU in fp32
-                                # until the GGUF export) | gpt_oss (API; used for the demo)
+  backend: gpt_oss              # model A: qwen_gguf (Q4_K_M, llama.cpp on CPU) | gpt_oss (API) |
+                                # qwen_lora (transformers fp32 on CPU, 33-45 s/message; debugging)
   base_model: Qwen/Qwen3-1.7B
   revision: 70d244cc86ccca08cf5af4e1e306ecf908b1ad5e
   enable_thinking: false        # always, in training and inference
   constrained_decoding: true    # JSON-schema constrained generation for local Qwen; off = debugging only
   adapter: pinatcha/travel-agent-qwen3-lora   # private Hugging Face repo (HF_TOKEN in .env)
   adapter_revision: 6eaafc169e5646d4d941454ee6c7dfb9cbc5c29b
+  gguf:                         # base + adapter merged, Q4_K_M (scripts/export/export_gguf.py)
+    repo: pinatcha/travel-agent-qwen3-gguf    # public Hugging Face repo
+    file: qwen3-1.7b-travel-lora-Q4_K_M.gguf
+    revision: null              # Hub commit after the upload; null = local export in models/gguf/
+    n_ctx: 2048                 # prompt ~1,250 tokens + output cap 512
+    n_threads: null             # null = llama.cpp default
   api_reasoning_effort: low     # gpt-oss reasoning effort: low | medium | high (benchmark: low)
   retries: 1                    # production: retry once with the validation error appended
   fallback_role: understanding_api   # production: model role used after a failed retry

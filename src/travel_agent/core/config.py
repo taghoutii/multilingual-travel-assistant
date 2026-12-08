@@ -76,14 +76,25 @@ class ScopeGateSettings(_Frozen):
     gamma_grid: list[float | Literal["scale", "auto"]] = Field(min_length=1)
 
 
+class GgufSettings(_Frozen):
+    """Merged Qwen + LoRA, quantized GGUF served with llama.cpp (llama-cpp-python) on CPU."""
+
+    repo: str  # Hugging Face repo holding the file
+    file: str  # file name, also used for the local export in models/gguf/
+    revision: str | None = None  # Hub commit; None = use the local export (before the upload)
+    n_ctx: int = Field(default=2048, ge=512)  # prompt (~1,250 tokens) + output cap
+    n_threads: int | None = Field(default=None, ge=1)  # None = llama.cpp default
+
+
 class UnderstandingSettings(_Frozen):
-    backend: Literal["qwen_lora", "gpt_oss"] = "qwen_lora"  # production model A
+    backend: Literal["qwen_gguf", "qwen_lora", "gpt_oss"] = "qwen_gguf"  # production model A
     base_model: str
     revision: str
     enable_thinking: Literal[False] = False  # thinking is never used (training = inference)
     constrained_decoding: bool = True
     adapter: str | None = None
     adapter_revision: str | None = None
+    gguf: GgufSettings | None = None
     api_reasoning_effort: Literal["low", "medium", "high"] | None = None
     retries: int = Field(ge=0)
     fallback_role: str | None = None

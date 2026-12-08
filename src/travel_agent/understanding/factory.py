@@ -1,10 +1,12 @@
 """Production model A: the backend chosen by `understanding.backend`, wrapped in RobustUnderstander.
 
-- `qwen_lora`: Qwen3-1.7B + LoRA adapter merged at load, transformers on CPU (until the GGUF
-  exists), constrained decoding on; on invalid output: 1 retry, then gpt-oss-120b as fallback.
+- `qwen_gguf`: Qwen3-1.7B + LoRA merged and quantized (Q4_K_M GGUF), llama.cpp on CPU,
+  constrained decoding on; on invalid output: 1 retry, then gpt-oss-120b as fallback.
+- `qwen_lora`: the same model in fp32 with transformers on CPU (adapter merged at load), same
+  retry and fallback; much slower, kept for debugging.
 - `gpt_oss`: gpt-oss-120b (Groq, JSON mode); 1 retry, no fallback.
-The load time and the process memory after loading are measured, so the two backends can be
-compared for the demo (they appear in each turn's trace).
+The load time and the process memory after loading are measured, so the backends can be
+compared (they appear in each turn's trace).
 """
 
 from __future__ import annotations
@@ -21,7 +23,7 @@ from travel_agent.understanding.robust import RobustUnderstander
 
 logger = get_logger("understanding")
 
-Backend = Literal["qwen_lora", "gpt_oss"]
+Backend = Literal["qwen_gguf", "qwen_lora", "gpt_oss"]
 
 
 def memory_mb() -> dict[str, float | None]:
@@ -64,10 +66,16 @@ def build_understander(
     cfg = get_settings().understanding
     backend = backend or cfg.backend
     start = time.perf_counter()
-    if backend == "qwen_lora":
-        from travel_agent.understanding.qwen_local import QwenUnderstander
+    if backend in ("qwen_gguf", "qwen_lora"):
+        primary: Any
+        if backend == "qwen_gguf":
+            from travel_agent.understanding.qwen_gguf import GgufUnderstander
 
-        primary: Any = QwenUnderstander.from_settings(with_adapter=True, device="cpu")
+            primary = GgufUnderstander.from_settings()
+        else:
+            from travel_agent.understanding.qwen_local import QwenUnderstander
+
+            primary = QwenUnderstander.from_settings(with_adapter=True, device="cpu")
         fallback = (
             ApiUnderstander.from_settings(cfg.fallback_role, call_log=call_log)
             if cfg.fallback_role

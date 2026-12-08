@@ -34,6 +34,7 @@ dev = [
 ]
 ml = [
     "accelerate==1.16.0",
+    "llama-cpp-python==0.3.38",
     "mlflow-skinny==3.18.0",
     "peft==0.22.0",
     "psutil==7.2.2",
@@ -42,12 +43,25 @@ ml = [
     "transformers==5.24.1",
     "xgrammar==0.2.9",
 ]
+# One-off GGUF export (scripts/export/export_gguf.py, with `ml`): llama.cpp's converter imports it.
+export = [
+    "sentencepiece==0.2.3",
+]
 report = [
     "ipykernel==7.4.0",
     "matplotlib==3.11.2",
     "nbclient==0.11.0",
     "nbformat==5.11.1",
 ]
+
+# Prebuilt CPU wheels of llama-cpp-python (PyPI has only the source, which needs a C++ compiler).
+[[tool.uv.index]]
+name = "llama-cpp-cpu"
+url = "https://abetlen.github.io/llama-cpp-python/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+llama-cpp-python = { index = "llama-cpp-cpu" }
 
 [build-system]
 requires = ["uv_build>=0.11.26,<0.12"]
