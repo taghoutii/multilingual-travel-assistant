@@ -32,6 +32,7 @@ from travel_agent.understanding.schema import decoding_schema
 logger = get_logger("qwen_gguf")
 
 GGUF_DIR = PROJECT_ROOT / "models" / "gguf"  # local export (git-ignored)
+WARM_UP_TEXT = "hello"  # any short message: only the shared prompt prefix matters
 
 
 def gguf_settings() -> GgufSettings:
@@ -102,7 +103,7 @@ class GgufUnderstander(Understander):
             verbose=False,
         )
         use_grammar = cfg.constrained_decoding if constrained is None else constrained
-        return cls(
+        model = cls(
             llama,
             load_tokenizer(cfg.base_model, cfg.revision),
             grammar=LlamaGrammar.from_string(grammar_text(), verbose=False)
@@ -111,6 +112,23 @@ class GgufUnderstander(Understander):
             max_new_tokens=settings.max_output_tokens["understanding"],
             model_path=path,
         )
+        model.warm_up()
+        return model
+
+    def warm_up(self) -> float:
+        """One throwaway generation at load, in ms: the shared system prompt (~1,200 tokens) is
+        then in llama.cpp's cache, which every later prompt reuses as its prefix, so the first
+        user message is not slower than the others."""
+        prediction = self.generate(WARM_UP_TEXT)
+        logger.info(
+            "gguf_warm_up",
+            extra={
+                "stage": "understanding",
+                "model": self.name,
+                "latency_ms": prediction.latency_ms,
+            },
+        )
+        return prediction.latency_ms
 
     def generate(self, text: str, feedback: str | None = None) -> Prediction:
         start = time.perf_counter()

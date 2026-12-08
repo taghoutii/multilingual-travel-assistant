@@ -100,6 +100,13 @@ async def test_output_cap_is_logged(caplog: pytest.LogCaptureFixture) -> None:
     assert any(r.getMessage() == "llm_max_tokens_hit" for r in caplog.records)
 
 
+def test_warm_up_runs_the_shared_prompt_once() -> None:
+    model, llama = understander([GOOD])
+    assert model.warm_up() >= 0
+    rendered = "".join(chr(i) for i in llama.calls[0]["prompt"])
+    assert rendered == render_prompt(FakeTokenizer(), build_messages(qwen_gguf.WARM_UP_TEXT))
+
+
 def _cfg(**kw: Any) -> GgufSettings:
     return GgufSettings(repo="user/repo", file="model.gguf", **kw)
 
