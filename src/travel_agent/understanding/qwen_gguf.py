@@ -1,4 +1,4 @@
-"""Qwen3-1.7B + LoRA as a quantized GGUF (Q4_K_M), served by llama.cpp on CPU. Needs the `ml` group.
+"""Qwen3-1.7B + LoRA as a quantized GGUF (Q8_0), served by llama.cpp on CPU. Needs the `ml` group.
 
 The GGUF is the base model with the adapter merged (scripts/export/export_gguf.py). The prompt is
 the same text as in training and in `qwen_local.py`: the shared messages rendered by
@@ -51,6 +51,14 @@ def grammar_text(schema: dict[str, Any] | None = None) -> str:
     if n != 1:
         raise RuntimeError("unexpected grammar: no single `space` rule")
     return compact
+
+
+def file_quant(file: str) -> str:
+    """Quantization level in a file name: name-<QUANT>.gguf -> QUANT."""
+    stem, sep, quant = file.removesuffix(".gguf").rpartition("-")
+    if not sep or not stem:
+        raise ValueError(f"{file}: expected <name>-<QUANT>.gguf")
+    return quant
 
 
 def quant_file(file: str, quant: str | None) -> str:

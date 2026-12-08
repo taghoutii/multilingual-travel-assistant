@@ -1,10 +1,10 @@
 """Production model A: the backend chosen by `understanding.backend`, wrapped in RobustUnderstander.
 
-- `qwen_gguf`: Qwen3-1.7B + LoRA merged and quantized (Q4_K_M GGUF), llama.cpp on CPU,
+- `qwen_gguf` (default): Qwen3-1.7B + LoRA merged and quantized (Q8_0 GGUF), llama.cpp on CPU,
   constrained decoding on; on invalid output: 1 retry, then gpt-oss-120b as fallback.
 - `qwen_lora`: the same model in fp32 with transformers on CPU (adapter merged at load), same
   retry and fallback; much slower, kept for debugging.
-- `gpt_oss`: gpt-oss-120b (Groq, JSON mode); 1 retry, no fallback.
+- `gpt_oss`: gpt-oss-120b (Groq, JSON mode); 1 retry, no fallback. No local model to load.
 The load time and the process memory after loading are measured, so the backends can be
 compared (they appear in each turn's trace).
 """

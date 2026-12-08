@@ -45,18 +45,25 @@ from travel_agent.eval.gate_metrics import percentile
 from travel_agent.normalization.lookups import get_lookups
 from travel_agent.understanding.base import read_predictions
 
-CONTENDERS = ("xlmr", "qwen_prompted", "qwen_lora", "gpt_oss", "qwen_gguf", "qwen_gguf_q8_0")
+CONTENDERS = (
+    "xlmr",
+    "qwen_prompted",
+    "qwen_lora",
+    "gpt_oss",
+    "qwen_gguf_q4_k_m",
+    "qwen_gguf_q8_0",
+)
 NAMES = {
     "xlmr": "XLM-R base (multi-label)",
     "qwen_prompted": "Qwen3-1.7B prompted",
     "qwen_lora": "Qwen3-1.7B + LoRA",
     "gpt_oss": "gpt-oss-120b (Groq)",
-    "qwen_gguf": "Qwen + LoRA, Q4_K_M on CPU",
+    "qwen_gguf_q4_k_m": "Qwen + LoRA, Q4_K_M on CPU",
     "qwen_gguf_q8_0": "Q8_0 on CPU",
 }
 # Serving variants of a contender: scored and compared, never picked as the best on a metric, so
 # adding one leaves every other contender's numbers and differences unchanged.
-VARIANTS = frozenset({"qwen_gguf", "qwen_gguf_q8_0"})
+VARIANTS = frozenset({"qwen_gguf_q4_k_m", "qwen_gguf_q8_0"})
 ENCODER_ONLY = frozenset({"xlmr"})
 PRED_DIR = PROJECT_ROOT / "outputs" / "predictions"
 OUT_DIR = PROJECT_ROOT / "outputs" / "benchmark"

@@ -3,12 +3,13 @@
     uv run --group ml python scripts/eval/predict_understanding.py --contender qwen_lora --data <f>
     uv run python scripts/eval/predict_understanding.py --contender gpt_oss --data <jsonl>
 
-Contenders: qwen_prompted, qwen_lora, qwen_gguf (Q4_K_M, llama.cpp on CPU), gpt_oss, xlmr. Each
+Contenders: qwen_prompted, qwen_lora, qwen_gguf (llama.cpp on CPU), gpt_oss, xlmr. Each
 query gets one raw attempt: no retry and no fallback (the retry prompt is never used here). Local
 Qwen uses constrained decoding unless --no-constrained (debugging only). Only in-scope records are
 predicted.
 
-Output: outputs/predictions/<contender>_<data>.jsonl, one line per query written as it goes, and
+Output: outputs/predictions/<contender>_<data>.jsonl (qwen_gguf: qwen_gguf_<quant>_<data>.jsonl,
+the level of understanding.gguf.file or --gguf-quant), one line per query written as it goes, and
 a .meta.json file with the run identity (contender, provider, exact model id, revision or API
 model name, decoding settings, output mode, decoding schema hash, prompt hash, package versions)
 and one entry per invocation.
@@ -202,12 +203,16 @@ def main() -> int:
     parser.add_argument("--adapter")
     parser.add_argument("--xlmr-model", help="fine-tuned XLM-R: Hugging Face repo or local dir")
     parser.add_argument("--device")
-    parser.add_argument("--gguf-quant", help="qwen_gguf: another quantization level, e.g. Q8_0")
+    parser.add_argument("--gguf-quant", help="qwen_gguf: another quantization level, e.g. Q4_K_M")
     args = parser.parse_args()
 
     set_seed(get_settings().seed)
     records = load_records(args.data, args.limit)
-    run_name = args.contender + (f"_{args.gguf_quant.lower()}" if args.gguf_quant else "")
+    run_name = args.contender
+    if args.contender == "qwen_gguf":
+        from travel_agent.understanding.qwen_gguf import file_quant, gguf_settings
+
+        run_name += f"_{(args.gguf_quant or file_quant(gguf_settings().file)).lower()}"
     out = args.out or OUT_DIR / f"{run_name}_{args.data.stem}.jsonl"
     out.parent.mkdir(parents=True, exist_ok=True)
     understander, info = build(args, out.stem)

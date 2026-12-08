@@ -2,7 +2,7 @@
 
     uv run python scripts/eval/compare_predictions.py --data data/synthetic/val.jsonl \\
         --reference outputs/predictions/qwen_lora_val.jsonl \\
-        --candidate outputs/predictions/qwen_gguf_val.jsonl
+        --candidate outputs/predictions/qwen_gguf_q8_0_val.jsonl
 
 Scores both files with the benchmark's scorer (benchmark_metrics.score_query, eval reference
 date from settings.yaml) on the in-scope records of --data, and reports:

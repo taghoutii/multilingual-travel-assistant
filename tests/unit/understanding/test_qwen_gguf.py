@@ -140,7 +140,7 @@ def test_settings_pin_the_gguf() -> None:
     cfg = get_settings().understanding.gguf
     assert cfg is not None
     assert cfg.repo == "pinatcha/travel-agent-qwen3-gguf"
-    assert cfg.file.endswith("Q4_K_M.gguf")
+    assert cfg.file.endswith("Q8_0.gguf")
 
 
 def test_grammar_is_compact() -> None:
@@ -191,3 +191,10 @@ def test_quant_file_names_another_level() -> None:
     assert qwen_gguf.quant_file(name, "Q8_0") == "qwen3-1.7b-travel-lora-Q8_0.gguf"
     with pytest.raises(ValueError, match="QUANT"):
         qwen_gguf.quant_file("model.gguf", "Q8_0")
+
+
+def test_file_quant_reads_the_level() -> None:
+    assert qwen_gguf.file_quant("qwen3-1.7b-travel-lora-Q8_0.gguf") == "Q8_0"
+    assert qwen_gguf.file_quant("qwen3-1.7b-travel-lora-Q4_K_M.gguf") == "Q4_K_M"
+    with pytest.raises(ValueError, match="QUANT"):
+        qwen_gguf.file_quant("model.gguf")

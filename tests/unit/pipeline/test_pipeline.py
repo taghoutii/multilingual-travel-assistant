@@ -83,7 +83,7 @@ def test_session_language_is_kept_between_turns() -> None:
 
 def test_backend_setting() -> None:
     cfg = load_settings().understanding
-    assert cfg.backend == "gpt_oss"  # demo setting; qwen_lora is the production design
+    assert cfg.backend == "qwen_gguf"  # Q8_0 GGUF on CPU; gpt_oss stays an option
     assert cfg.adapter == "pinatcha/travel-agent-qwen3-lora"
     assert cfg.adapter_revision is not None and len(cfg.adapter_revision) == 40
 

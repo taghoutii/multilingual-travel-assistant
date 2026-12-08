@@ -1,7 +1,7 @@
 """Export Qwen3-1.7B + LoRA to a quantized GGUF for llama.cpp (CPU serving).
 
     uv run --group ml --group export python scripts/export/export_gguf.py          # export
-    ... export_gguf.py --quant Q8_0                                                # other level
+    ... export_gguf.py --quant Q4_K_M                                              # other level
     uv run --group ml --group export python scripts/export/export_gguf.py --push   # upload
 
 Steps (everything under models/, git-ignored):
@@ -10,10 +10,11 @@ Steps (everything under models/, git-ignored):
    (models/gguf/merged-fp16/).
 2. Convert: llama.cpp's `convert_hf_to_gguf.py` (with its own gguf-py) at LLAMA_CPP_COMMIT, the
    llama.cpp version bundled in the pinned llama-cpp-python wheel -> fp16 GGUF.
-3. Quantize: Q4_K_M with llama.cpp's quantizer (llama-cpp-python, no compiler or binary needed)
+3. Quantize: the level of `understanding.gguf.file` (Q8_0) or --quant, with llama.cpp's quantizer
+   (llama-cpp-python, no compiler or binary needed)
    -> models/gguf/<understanding.gguf.file>, plus a .meta.json with sources, versions and SHA256.
---push uploads the GGUF, its meta and a model card to `understanding.gguf.repo` (public) and prints
-the commit to pin as `understanding.gguf.revision`.
+--push uploads that one GGUF (same --quant), its meta and a model card to `understanding.gguf.repo`
+(public) and prints the commit to pin as `understanding.gguf.revision`.
 """
 
 from __future__ import annotations
@@ -34,7 +35,7 @@ from pathlib import Path
 from typing import Any
 
 from travel_agent.core.config import get_secrets, get_settings
-from travel_agent.understanding.qwen_gguf import GGUF_DIR, gguf_settings, quant_file
+from travel_agent.understanding.qwen_gguf import GGUF_DIR, file_quant, gguf_settings, quant_file
 
 LLAMA_CPP_COMMIT = "f5e6915c28f10330885fcb9243a93ae98d3115ab"  # vendored by llama-cpp-python 0.3.38
 LLAMA_CPP_PYTHON = "0.3.38"
@@ -140,6 +141,7 @@ requests, each with a subcategory and its slots).
 - Adapter: `{meta["adapter"]}` @ `{meta["adapter_revision"]}`
 - llama.cpp: `{meta["llama_cpp_commit"]}` (llama-cpp-python {meta["llama_cpp_python"]})
 - SHA256: `{meta["sha256"]}`
+- Code and system prompt: https://github.com/taghoutii/multilingual-travel-assistant
 
 Use the prompt format of training: the Qwen3 chat template with `enable_thinking=False`, and
 constrained decoding with the project's JSON schema.
@@ -169,13 +171,16 @@ def main() -> int:
     )
     parser.add_argument("--push", action="store_true", help="upload the existing export")
     parser.add_argument("--keep-intermediate", action="store_true", help="keep fp16 files")
-    parser.add_argument("--quant", choices=sorted(QUANTS), default="Q4_K_M")
+    parser.add_argument("--quant", choices=sorted(QUANTS), help="default: understanding.gguf.file")
     args = parser.parse_args()
 
     if metadata.version("llama-cpp-python") != LLAMA_CPP_PYTHON:
         raise SystemExit(f"llama-cpp-python {LLAMA_CPP_PYTHON} expected (LLAMA_CPP_COMMIT)")
     cfg = get_settings().understanding
-    out = GGUF_DIR / quant_file(gguf_settings().file, args.quant)
+    quant = args.quant or file_quant(gguf_settings().file)
+    if quant not in QUANTS:
+        raise SystemExit(f"unknown quantization {quant}: one of {sorted(QUANTS)}")
+    out = GGUF_DIR / quant_file(gguf_settings().file, quant)
     meta_file = out.with_suffix(".meta.json")
     if args.push:
         if not out.exists():
@@ -189,7 +194,7 @@ def main() -> int:
     for step, run in (
         ("merge_s", merge),
         ("convert_s", lambda: convert(fetch_converter(), f16)),
-        ("quantize_s", lambda: quantize(f16, out, args.quant)),
+        ("quantize_s", lambda: quantize(f16, out, quant)),
     ):
         start = time.perf_counter()
         run()
@@ -197,7 +202,7 @@ def main() -> int:
         print(f"{step}: {timings[step]}")
     meta = {
         "file": out.name,
-        "quantization": args.quant,
+        "quantization": quant,
         "sha256": sha256(out),
         "size_mb": round(out.stat().st_size / 2**20, 1),
         "f16_size_mb": round(f16.stat().st_size / 2**20, 1),
