@@ -18,15 +18,19 @@ the reference date 2026-12-01). Intervals are 95% paired bootstrap (1,000 resamp
 
 ## Results
 
-| Metric | XLM-R | Qwen prompted | Qwen + LoRA | gpt-oss-120b |
-|---|---|---|---|---|
-| Subcategory micro F1 (%) | 89.8 | 83.1 | 98.6 | **99.3** |
-| Slot F1 (%) | n/a | 76.4 | **97.6** | 95.1 |
-| Full parse exact (%) | n/a | 64.0 | **91.9** | 90.1 |
-| Median latency (ms) | 8 | 1,106 | 1,199 | 333 |
+| Metric | XLM-R | Qwen prompted | Qwen + LoRA | gpt-oss-120b | Qwen + LoRA, Q4_K_M on CPU | Q8_0 on CPU |
+|---|---|---|---|---|---|---|
+| Subcategory micro F1 (%) | 89.8 | 83.1 | 98.6 | **99.3** | 96.9 | 98.6 |
+| Slot F1 (%) | n/a | 76.4 | **97.6** | 95.1 | 94.3 | 97.6 |
+| Full parse exact (%) | n/a | 64.0 | **91.9** | 90.1 | 87.4 | 91.9 |
+| Median latency (ms) | 8 | 1,106 | 1,199 | 333 | 1,885 | 3,066 |
 
 Slot F1 is micro-averaged over fields; full parse exact = the right requests with every slot
 right.
+
+The Q4_K_M drop on validation was −1.7 full parse [−3.5, −0.3], mostly on noisy or very short
+messages. On the test set the drop is −4.5 [−7.7, −1.4]. Q4_K_M lost 4.5 points on test, so we
+tried Q8_0, the standard near-lossless level, checked on validation first.
 
 The LoRA's full parse is 1.8 points above gpt-oss-120b [−3.2, +7.2]; the intervals for
 subcategory F1 (−0.7 [−2.1, +0.5]) and slot F1 (+2.5 [−0.4, +5.3]) also contain 0. Macro F1 is

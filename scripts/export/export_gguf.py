@@ -1,6 +1,7 @@
 """Export Qwen3-1.7B + LoRA to a quantized GGUF for llama.cpp (CPU serving).
 
     uv run --group ml --group export python scripts/export/export_gguf.py          # export
+    ... export_gguf.py --quant Q8_0                                                # other level
     uv run --group ml --group export python scripts/export/export_gguf.py --push   # upload
 
 Steps (everything under models/, git-ignored):
@@ -33,13 +34,13 @@ from pathlib import Path
 from typing import Any
 
 from travel_agent.core.config import get_secrets, get_settings
-from travel_agent.understanding.qwen_gguf import GGUF_DIR, gguf_settings
+from travel_agent.understanding.qwen_gguf import GGUF_DIR, gguf_settings, quant_file
 
 LLAMA_CPP_COMMIT = "f5e6915c28f10330885fcb9243a93ae98d3115ab"  # vendored by llama-cpp-python 0.3.38
 LLAMA_CPP_PYTHON = "0.3.38"
 SOURCE_DIR = GGUF_DIR / f"llama.cpp-{LLAMA_CPP_COMMIT[:12]}"
 MERGED_DIR = GGUF_DIR / "merged-fp16"
-QUANT = "Q4_K_M"
+QUANTS = {"Q4_K_M": "LLAMA_FTYPE_MOSTLY_Q4_K_M", "Q8_0": "LLAMA_FTYPE_MOSTLY_Q8_0"}
 
 
 def sha256(path: Path) -> str:
@@ -108,11 +109,11 @@ def convert(script: Path, out: Path) -> None:
     )
 
 
-def quantize(source: Path, out: Path) -> None:
+def quantize(source: Path, out: Path, quant: str) -> None:
     import llama_cpp
 
     params = llama_cpp.llama_model_quantize_default_params()
-    params.ftype = llama_cpp.LLAMA_FTYPE_MOSTLY_Q4_K_M
+    params.ftype = getattr(llama_cpp, QUANTS[quant])
     params.nthread = 0  # all cores
     code = llama_cpp.llama_model_quantize(
         str(source).encode(), str(out).encode(), llama_cpp.byref(params)
@@ -131,9 +132,9 @@ tags: [gguf, llama.cpp, qwen3, lora]
 # travel-agent-qwen3-gguf
 
 Query-understanding model of a multilingual (fr/en/ar) travel-agency assistant: Qwen3-1.7B with
-a LoRA adapter merged, quantized to {QUANT} for llama.cpp on CPU. Given the project's system
-prompt, it answers with one compact JSON object (`ParsedQuery`: 1 to 3 requests, each with a
-subcategory and its slots).
+a LoRA adapter merged, quantized to {meta["quantization"]} for llama.cpp on CPU. Given the
+project's system prompt, it answers with one compact JSON object (`ParsedQuery`: 1 to 3
+requests, each with a subcategory and its slots).
 
 - Base model: `{meta["base_model"]}` @ `{meta["base_revision"]}`
 - Adapter: `{meta["adapter"]}` @ `{meta["adapter_revision"]}`
@@ -157,7 +158,7 @@ def push(path: Path, meta_file: Path, meta: dict[str, Any]) -> None:
         repo_id=repo,
         folder_path=str(GGUF_DIR),
         allow_patterns=[path.name, meta_file.name, readme.name],
-        commit_message=f"{QUANT} GGUF of Qwen3-1.7B + LoRA",
+        commit_message=f"{meta['quantization']} GGUF of Qwen3-1.7B + LoRA",
     )
     print(f"uploaded to {repo}; pin understanding.gguf.revision: {info.oid}")
 
@@ -168,12 +169,13 @@ def main() -> int:
     )
     parser.add_argument("--push", action="store_true", help="upload the existing export")
     parser.add_argument("--keep-intermediate", action="store_true", help="keep fp16 files")
+    parser.add_argument("--quant", choices=sorted(QUANTS), default="Q4_K_M")
     args = parser.parse_args()
 
     if metadata.version("llama-cpp-python") != LLAMA_CPP_PYTHON:
         raise SystemExit(f"llama-cpp-python {LLAMA_CPP_PYTHON} expected (LLAMA_CPP_COMMIT)")
     cfg = get_settings().understanding
-    out = GGUF_DIR / gguf_settings().file
+    out = GGUF_DIR / quant_file(gguf_settings().file, args.quant)
     meta_file = out.with_suffix(".meta.json")
     if args.push:
         if not out.exists():
@@ -187,7 +189,7 @@ def main() -> int:
     for step, run in (
         ("merge_s", merge),
         ("convert_s", lambda: convert(fetch_converter(), f16)),
-        ("quantize_s", lambda: quantize(f16, out)),
+        ("quantize_s", lambda: quantize(f16, out, args.quant)),
     ):
         start = time.perf_counter()
         run()
@@ -195,7 +197,7 @@ def main() -> int:
         print(f"{step}: {timings[step]}")
     meta = {
         "file": out.name,
-        "quantization": QUANT,
+        "quantization": args.quant,
         "sha256": sha256(out),
         "size_mb": round(out.stat().st_size / 2**20, 1),
         "f16_size_mb": round(f16.stat().st_size / 2**20, 1),

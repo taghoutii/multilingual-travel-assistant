@@ -53,6 +53,16 @@ def grammar_text(schema: dict[str, Any] | None = None) -> str:
     return compact
 
 
+def quant_file(file: str, quant: str | None) -> str:
+    """File name for another quantization level: name-<QUANT>.gguf -> name-<quant>.gguf."""
+    if quant is None:
+        return file
+    stem, sep, _ = file.removesuffix(".gguf").rpartition("-")
+    if not sep:
+        raise ValueError(f"{file}: expected <name>-<QUANT>.gguf")
+    return f"{stem}-{quant}.gguf"
+
+
 def resolve_model_path(cfg: GgufSettings | None = None) -> Path:
     """The pinned Hub file (downloaded once), or the local export when no revision is set."""
     cfg = cfg or gguf_settings()
@@ -86,7 +96,10 @@ class GgufUnderstander(Understander):
         self._lock = threading.Lock()  # one llama.cpp context: one generation at a time
 
     @classmethod
-    def from_settings(cls, constrained: bool | None = None) -> GgufUnderstander:
+    def from_settings(
+        cls, constrained: bool | None = None, quant: str | None = None
+    ) -> GgufUnderstander:
+        """`quant` picks another quantization level of the same export (benchmark runs)."""
         from llama_cpp import Llama, LlamaGrammar
 
         from travel_agent.understanding.qwen_local import load_tokenizer
@@ -94,6 +107,7 @@ class GgufUnderstander(Understander):
         settings = get_settings()
         cfg = settings.understanding
         gguf = gguf_settings()
+        gguf = gguf.model_copy(update={"file": quant_file(gguf.file, quant)})
         path = resolve_model_path(gguf)
         llama = Llama(
             model_path=str(path),

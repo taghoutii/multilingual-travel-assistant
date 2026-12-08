@@ -109,14 +109,16 @@ def build(args: argparse.Namespace, run: str) -> tuple[Understander, dict[str, A
     if args.contender == "qwen_gguf":
         from travel_agent.understanding.qwen_gguf import GgufUnderstander, gguf_settings
 
-        gguf = GgufUnderstander.from_settings(constrained=not args.no_constrained)
+        gguf = GgufUnderstander.from_settings(
+            constrained=not args.no_constrained, quant=args.gguf_quant
+        )
         assert gguf.model_path is not None
         gcfg = gguf_settings()
         return gguf, {
             "provider": "local (llama.cpp)",
             "model": gcfg.repo,
             "revision": gcfg.revision,  # None = local export in models/gguf/
-            "model_file": gcfg.file,
+            "model_file": gguf.model_path.name,
             "model_sha256": file_sha256(gguf.model_path),
             "tokenizer": cfg.base_model,
             "tokenizer_revision": cfg.revision,
@@ -200,11 +202,13 @@ def main() -> int:
     parser.add_argument("--adapter")
     parser.add_argument("--xlmr-model", help="fine-tuned XLM-R: Hugging Face repo or local dir")
     parser.add_argument("--device")
+    parser.add_argument("--gguf-quant", help="qwen_gguf: another quantization level, e.g. Q8_0")
     args = parser.parse_args()
 
     set_seed(get_settings().seed)
     records = load_records(args.data, args.limit)
-    out = args.out or OUT_DIR / f"{args.contender}_{args.data.stem}.jsonl"
+    run_name = args.contender + (f"_{args.gguf_quant.lower()}" if args.gguf_quant else "")
+    out = args.out or OUT_DIR / f"{run_name}_{args.data.stem}.jsonl"
     out.parent.mkdir(parents=True, exist_ok=True)
     understander, info = build(args, out.stem)
     identity = {

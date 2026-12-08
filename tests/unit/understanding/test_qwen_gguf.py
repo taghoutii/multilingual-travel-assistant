@@ -183,3 +183,11 @@ async def test_factory_builds_gguf_with_gpt_oss_fallback(monkeypatch: pytest.Mon
     )
     parsed = await robust.parse("météo à Paris ?")
     assert json.loads(parsed.model_dump_json())["requests"][0]["subcategory"] == "weather"
+
+
+def test_quant_file_names_another_level() -> None:
+    name = "qwen3-1.7b-travel-lora-Q4_K_M.gguf"
+    assert qwen_gguf.quant_file(name, None) == name
+    assert qwen_gguf.quant_file(name, "Q8_0") == "qwen3-1.7b-travel-lora-Q8_0.gguf"
+    with pytest.raises(ValueError, match="QUANT"):
+        qwen_gguf.quant_file("model.gguf", "Q8_0")
