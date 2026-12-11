@@ -1,1 +1,1 @@
-"""Turn orchestration: dialogue state, router, generation (Phase 5)."""
+"""Turn orchestration: dialogue state, router, generation."""

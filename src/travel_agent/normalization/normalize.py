@@ -1,6 +1,7 @@
 """Stage 4: turn the raw entities of each request into checked values.
 
-The Phase 1 building blocks are chained per field (lookup table chosen by entity field):
+The building blocks (dates, lookups, text folding) are chained per field (lookup table chosen
+by entity field):
 - origin / destination -> catalog cities (`visa_documents` also accepts catalog countries);
   a place outside the catalog is kept in `unsupported` so the handler returns "unsupported".
   Elsewhere a catalog country becomes its only catalog city, or, with several, a choice the user

@@ -53,8 +53,9 @@ max_output_tokens:
   understanding: 512              # longest gold answer: 90 Qwen tokens
   generation: 1024                # merged answer for up to 3 sub-requests
   llm_knowledge: 768              # food / attractions facts handed to the generator
+  ragas_judge: 4096               # RAGAS judge calls (verdicts on long answers need > 2,048)
 
-# Phase 7: FastAPI + Gradio app (local). Sessions are in memory; expiry is checked lazily on
+# Serving: FastAPI + Gradio app. Sessions are in memory; expiry is checked lazily on
 # each request (no background task).
 serving:
   stage_timeout_s: 90.0           # a stage running longer is stopped: polite error reply + trace
@@ -63,6 +64,16 @@ serving:
   turn_log:
     enabled: true
     path: logs/turns.jsonl        # one line per turn: session_id, message, reply, language, trace
+
+# Generation evaluation of model B (scripts/eval/run_generation_eval.py), on stored answers.
+generation_eval:
+  n_queries: 100                # in-scope test queries, stratified by language x subcategory
+  n_unavailable: 10             # injected failures: one handler forced to "unavailable"
+  n_error: 10                   # injected failures: one handler forced to "error"
+  numeric_rel_tolerance: 0.01   # a number matches the data within 1% (or after rounding)
+  relevancy_strictness: 1       # RAGAS answer relevancy: questions generated per answer
+  faithful_bins: [0.5, 0.9]     # RAGAS faithfulness -> no (< 0.5) / partly (< 0.9) / yes
+  calibration_size: 30          # answers in the human scoring sheet
 
 # One JSONL file per run with every API call (tokens, latency, attempts, status).
 api_log_dir: outputs/api_calls
@@ -86,8 +97,9 @@ models:
     model: gemini-3.5-flash-lite   # newest stable Flash-Lite in the models list (2026-12-04)
     family: gemini
     temperature: 0.0
+    reasoning_effort: minimal     # lowest level; if the endpoint refuses it, the judge uses low
 
-# Stage 3 (model A). Base model confirmed in Phase 3; revision = Hugging Face commit.
+# Stage 3 (model A). Base model revision = Hugging Face commit.
 understanding:
   backend: qwen_gguf            # model A: qwen_gguf (Q8_0, llama.cpp on CPU) | gpt_oss (API) |
                                 # qwen_lora (transformers fp32 on CPU, 33-45 s/message; debugging)

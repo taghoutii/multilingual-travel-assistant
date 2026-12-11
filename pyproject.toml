@@ -53,6 +53,9 @@ report = [
     "nbclient==0.11.0",
     "nbformat==5.11.1",
 ]
+eval = [
+    "ragas==0.4.4",
+]
 
 # Prebuilt CPU wheels of llama-cpp-python (PyPI has only the source, which needs a C++ compiler).
 [[tool.uv.index]]
@@ -105,6 +108,6 @@ ignore_missing_imports = true
 # ML libraries are only installed with the `ml` group (not in CI): treat them as untyped
 # everywhere so local and CI type checks agree.
 [[tool.mypy.overrides]]
-module = ["torch", "torch.*", "transformers", "transformers.*", "peft", "peft.*", "xgrammar", "xgrammar.*", "mlflow", "mlflow.*", "huggingface_hub", "huggingface_hub.*", "sentence_transformers.*", "psutil", "llama_cpp", "llama_cpp.*"]
+module = ["torch", "torch.*", "transformers", "transformers.*", "peft", "peft.*", "xgrammar", "xgrammar.*", "mlflow", "mlflow.*", "huggingface_hub", "huggingface_hub.*", "sentence_transformers.*", "psutil", "llama_cpp", "llama_cpp.*", "ragas", "ragas.*"]
 ignore_missing_imports = true
 follow_imports = "skip"
