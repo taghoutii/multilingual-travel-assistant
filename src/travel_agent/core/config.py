@@ -60,7 +60,8 @@ class ModelSettings(_Frozen):
     model: str | None
     family: str
     temperature: float = Field(default=0.0, ge=0, le=2)
-    reasoning_effort: Literal["low", "medium", "high"] | None = None  # gpt-oss models only
+    # gpt-oss: low | medium | high; Gemini (OpenAI-compatible endpoint) also minimal | none
+    reasoning_effort: Literal["none", "minimal", "low", "medium", "high"] | None = None
 
 
 class LanguageIdSettings(_Frozen):
@@ -115,7 +116,19 @@ class ServingSettings(_Frozen):
     turn_log: TurnLogSettings = TurnLogSettings()
 
 
-CALL_TYPES = ("understanding", "generation", "llm_knowledge")
+class GenerationEvalSettings(_Frozen):
+    """Generation evaluation: model B scored on stored pipeline answers."""
+
+    n_queries: int = Field(default=100, ge=1)  # in-scope test queries, stratified
+    n_unavailable: int = Field(default=10, ge=0)  # injected failures: handler -> unavailable
+    n_error: int = Field(default=10, ge=0)  # injected failures: handler -> error
+    numeric_rel_tolerance: float = Field(default=0.01, ge=0)  # numeric grounding
+    relevancy_strictness: int = Field(default=1, ge=1)  # RAGAS questions per answer
+    faithful_bins: tuple[float, float] = (0.5, 0.9)  # < 0.5 no, < 0.9 partly, else yes
+    calibration_size: int = Field(default=30, ge=1)
+
+
+CALL_TYPES = ("understanding", "generation", "llm_knowledge", "ragas_judge")
 
 
 class Settings(_Frozen):
@@ -136,6 +149,7 @@ class Settings(_Frozen):
     language_id: LanguageIdSettings
     scope_gate: ScopeGateSettings
     serving: ServingSettings = ServingSettings()
+    generation_eval: GenerationEvalSettings = GenerationEvalSettings()
 
     @model_validator(mode="after")
     def _check_models(self) -> Settings:

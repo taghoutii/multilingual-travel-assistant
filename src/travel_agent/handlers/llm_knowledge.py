@@ -1,7 +1,8 @@
 """Food / attractions handler: general-knowledge facts from model B (prompts/llm_knowledge.md).
 
-The facts are handler data like any other (Phase 6 checks the answer against them), flagged
-"general knowledge, verify locally". A place outside the catalog -> `unsupported`, no call.
+The facts are handler data like any other (the generation eval checks the answer against
+them), flagged "general knowledge, verify locally". A place outside the catalog ->
+`unsupported`, no call.
 """
 
 from __future__ import annotations

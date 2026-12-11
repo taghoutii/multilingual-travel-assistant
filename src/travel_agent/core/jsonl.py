@@ -1,9 +1,9 @@
 """JSONL files: reading datasets, and resumable output written one line per item.
 
 `read_jsonl` reads a data file (one JSON object per non-blank line). The writers serve the
-prediction runs (Phase 3/4) and the RAGAS run (Phase 6): a run that stops (daily API limit, crash,
-Ctrl-C) is resumed by running the same command; items whose id is already in the file are
-skipped, and a last line cut by an interruption is removed before appending.
+prediction runs (benchmark) and the RAGAS run (generation eval): a run that stops (daily API
+limit, crash, Ctrl-C) is resumed by running the same command; items whose id is already in the
+file are skipped, and a last line cut by an interruption is removed before appending.
 """
 
 from __future__ import annotations

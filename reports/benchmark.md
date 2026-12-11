@@ -76,4 +76,5 @@ validation F1; validity was 285/286 on the full validation set at the end.*
 
 Reproduce: `uv run python scripts/eval/run_benchmark.py` (all metrics with intervals, in
 `outputs/benchmark/`) and `uv run --group report python scripts/eval/plot_training_curves.py
---mlruns <mlruns dirs>` (figures).
+--mlruns <mlruns dirs>` (figures); quantized vs fp16 on the same queries:
+`uv run python scripts/eval/compare_predictions.py --data <file> --reference <run> --candidate <run>`.

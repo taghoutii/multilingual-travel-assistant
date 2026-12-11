@@ -25,8 +25,10 @@ flowchart LR
   Qwen3-1.7B + LoRA, merged and quantized to **Q8_0 GGUF**, run with llama.cpp on CPU with
   JSON-schema constrained decoding. An invalid output is retried once with the error, then
   handed to gpt-oss-120b. The model is public on Hugging Face,
-  [`pinatcha/travel-agent-qwen3-gguf`](https://huggingface.co/pinatcha/travel-agent-qwen3-gguf),
-  and the app downloads it at a pinned revision.
+  [`pinatcha/travel-agent-qwen3-gguf`](https://huggingface.co/pinatcha/travel-agent-qwen3-gguf)
+  (LoRA adapter: [`pinatcha/travel-agent-qwen3-lora`](https://huggingface.co/pinatcha/travel-agent-qwen3-lora)),
+  and the app downloads it at a pinned revision, like the scope gate
+  ([`pinatcha/travel-agent-scope-gate`](https://huggingface.co/pinatcha/travel-agent-scope-gate)).
 - **Model B** is gpt-oss-120b on Groq: one answer from the handler results only, in the user's
   language.
 - Model A can also run on gpt-oss-120b through the API
@@ -40,6 +42,10 @@ flowchart LR
 | Scope gate | 93.7% of in-scope messages accepted, 89.4% of off-topic messages rejected | [language_scope.md](reports/language_scope.md) |
 | Understanding | Qwen3-1.7B + LoRA ties gpt-oss-120b (full parse 91.9% vs 90.1%, difference within noise) and beats its prompted base (64.0%) | [benchmark.md](reports/benchmark.md) |
 | Quantization | Q8_0 on CPU gives the same test metrics as the fp16 LoRA, median 3.1 s per message (laptop CPU, 4 cores); Q4_K_M is faster (1.9 s) but loses 4.5 points of full parse | [benchmark.md](reports/benchmark.md) |
+| Generation (model B) | Failures reported honestly in 100% of cases, only grounded numbers in 96.7% of answers, RAGAS faithfulness 0.91 (a lower bound: stricter than a claim-by-claim reading) | [generation_eval.md](reports/generation_eval.md) |
+
+Training ran in Kaggle notebooks ([notebooks/](notebooks/)), which also hold read-only explainers
+of the LoRA, XLM-R and scope-gate models.
 
 ## Run with Docker
 
@@ -50,6 +56,9 @@ into a named volume, so later starts reuse them. Secrets come from `.env`, never
 cp .env.example .env       # GROQ_API_KEY (model B, fallback), OPENWEATHER_API_KEY, EXCHANGERATE_API_KEY
 docker compose up
 ```
+
+`GEMINI_API_KEY` (the RAGAS judge) and `HF_TOKEN` (pushing models to the Hub) are needed only for
+the evaluation and export scripts, not to run the app.
 
 Then open http://localhost:8000. The first start downloads about 2.2 GB of models (GGUF,
 tokenizer, MiniLM, scope gate, fastText) and is ready after about 7.5 minutes on a home
